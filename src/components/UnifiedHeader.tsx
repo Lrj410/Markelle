@@ -948,8 +948,8 @@ function UnifiedHeaderInner({
           role="menu"
           className="vault-ctx"
           style={{
-            top: Math.min(tabContextMenu.y, window.innerHeight - 240),
-            left: Math.min(tabContextMenu.x, window.innerWidth - 200),
+            top: Math.max(8, Math.min(tabContextMenu.y, window.innerHeight - 240)),
+            left: Math.max(8, Math.min(tabContextMenu.x, window.innerWidth - 200)),
           }}
         >
           <button

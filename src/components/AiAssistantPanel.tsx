@@ -537,17 +537,37 @@ function AiAssistantPanelInner({
         if (prep.error) onStatus?.(prep.error);
 
         let full = "";
-        await ollamaGenerate({
-          settings,
-          messages: prep.messages,
-          signal: controller.signal,
-          onChunk: (chunk: string) => {
-            full += chunk;
-            setMessages((prev) =>
-              prev.map((m) => (m.id === assistantMsgId ? { ...m, content: full } : m)),
-            );
-          },
-        });
+        let throttleTimer: ReturnType<typeof setTimeout> | null = null;
+        let lastRenderTime = 0;
+        const flush = () => {
+          if (throttleTimer) {
+            clearTimeout(throttleTimer);
+            throttleTimer = null;
+          }
+          lastRenderTime = Date.now();
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantMsgId ? { ...m, content: full } : m)),
+          );
+        };
+
+        try {
+          await ollamaGenerate({
+            settings,
+            messages: prep.messages,
+            signal: controller.signal,
+            onChunk: (chunk: string) => {
+              full += chunk;
+              const now = Date.now();
+              if (now - lastRenderTime >= 40) {
+                flush();
+              } else if (!throttleTimer) {
+                throttleTimer = setTimeout(flush, 40);
+              }
+            },
+          });
+        } finally {
+          flush();
+        }
 
         const cleaned = cleanOutput(full);
         if (cleaned !== full) {

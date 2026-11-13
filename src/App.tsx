@@ -1219,7 +1219,7 @@ function App() {
     }
   }, [openPath]);
 
-  const saveFile = useCallback(async (targetTab?: DocTab) => {
+  const saveFile = useCallback(async (targetTab?: DocTab, isAutosave = false) => {
     const tabToSave =
       targetTab ??
       (activeIdRef.current ? tabsRef.current.find((t) => t.id === activeIdRef.current) : null) ??
@@ -1240,6 +1240,8 @@ function App() {
     const path = tabToSave.path;
     const enc = (tabToSave.encoding ?? "utf-8").toLowerCase();
     if (enc !== "utf-8" && enc !== "utf8") {
+      // Do not block/prompt during automatic background idle saves; wait for explicit user save
+      if (isAutosave) return;
       const ok = await askConfirm(
         t("app.confirmReencode", { enc: tabToSave.encoding ?? "" }),
         { title: "Markelle", kind: "warning" },
@@ -2052,7 +2054,7 @@ function App() {
     const timer = window.setTimeout(() => {
       if (diskPromptRef.current) return;
       if (snoozedDiskRef.current?.path === departingTab.path) return;
-      void saveFile(departingTab);
+      void saveFile(departingTab, true);
     }, settings.autosaveDelayMs);
     return () => {
       window.clearTimeout(timer);
@@ -2066,7 +2068,7 @@ function App() {
         snoozedDiskRef.current?.path !== departingTab.path
       ) {
         if (activeIdRef.current !== departingTab.id) {
-          void saveFile(departingTab);
+          void saveFile(departingTab, true);
         }
       }
     };
@@ -2938,16 +2940,21 @@ function App() {
         return changed ? next : prev;
       });
 
-      // 3. Cascading link updates if a markdown note was renamed
+      // 3. Cascading link updates if a markdown note was renamed or moved
       const isMd =
         !isDir &&
         (oldPath.toLowerCase().endsWith(".md") ||
           oldPath.toLowerCase().endsWith(".markdown"));
       if (!isMd || !vault) return;
 
+      const oldRel = toRelativePath(vault.root, oldPath);
+      const newRel = toRelativePath(vault.root, newPath);
+      if (oldRel.toLowerCase() === newRel.toLowerCase()) return;
+
       const oldStem = basename(oldPath).replace(/\.(md|markdown)$/i, "");
       const newStem = basename(newPath).replace(/\.(md|markdown)$/i, "");
-      if (oldStem === newStem) return;
+      const displayOld = oldStem !== newStem ? oldStem : oldRel;
+      const displayNew = oldStem !== newStem ? newStem : newRel;
 
       try {
         const backlinks = await findBacklinks(vault.root, oldPath).catch(() => []);
@@ -2956,8 +2963,8 @@ function App() {
         const shouldRefactor = await askConfirm(
           t("vault.confirmRefactorLinks", {
             count: backlinks.length,
-            oldStem,
-            newStem,
+            oldStem: displayOld,
+            newStem: displayNew,
           }),
           { title: "Markelle", kind: "info" },
         );
@@ -2979,7 +2986,7 @@ function App() {
                 skippedLarge++;
                 continue;
               }
-              const updated = refactorAllLinks(file.content, oldPath, newPath);
+              const updated = refactorAllLinks(file.content, oldRel, newRel);
               if (updated !== file.content) {
                 const st = await writeMarkdownFile(filePath, updated);
                 // Disk now differs from the buffer/large tab's snapshot. Refresh
@@ -2993,7 +3000,7 @@ function App() {
             continue;
           }
           if (openTab) {
-            const updated = refactorAllLinks(openTab.content, oldPath, newPath);
+            const updated = refactorAllLinks(openTab.content, oldRel, newRel);
             if (updated !== openTab.content) {
               try {
                 const st = await writeMarkdownFile(filePath, updated);
@@ -3018,7 +3025,7 @@ function App() {
                 skippedLarge++;
                 continue;
               }
-              const updated = refactorAllLinks(file.content, oldPath, newPath);
+              const updated = refactorAllLinks(file.content, oldRel, newRel);
               if (updated !== file.content) {
                 await writeMarkdownFile(filePath, updated);
                 totalUpdated++;

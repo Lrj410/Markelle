@@ -73,13 +73,31 @@ function convert(html: string, codeBlocks: string[], inlineCodes: string[]): str
     return `@@MKL_INLINE_CODE_${idx}@@`;
   });
 
+  // Breaks early to preserve newlines inside paragraphs and headings
+  s = s.replace(/<br\s*\/?>/gi, "\n");
+
   // Headings
-  s = s.replace(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi, (_, c) => `\n\n# ${stripTags(c).trim()}\n\n`);
-  s = s.replace(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi, (_, c) => `\n\n## ${stripTags(c).trim()}\n\n`);
-  s = s.replace(/<h3\b[^>]*>([\s\S]*?)<\/h3>/gi, (_, c) => `\n\n### ${stripTags(c).trim()}\n\n`);
-  s = s.replace(/<h4\b[^>]*>([\s\S]*?)<\/h4>/gi, (_, c) => `\n\n#### ${stripTags(c).trim()}\n\n`);
-  s = s.replace(/<h5\b[^>]*>([\s\S]*?)<\/h5>/gi, (_, c) => `\n\n##### ${stripTags(c).trim()}\n\n`);
-  s = s.replace(/<h6\b[^>]*>([\s\S]*?)<\/h6>/gi, (_, c) => `\n\n###### ${stripTags(c).trim()}\n\n`);
+  s = s.replace(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi, (_, c) => `\n\n# ${c.trim()}\n\n`);
+  s = s.replace(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi, (_, c) => `\n\n## ${c.trim()}\n\n`);
+  s = s.replace(/<h3\b[^>]*>([\s\S]*?)<\/h3>/gi, (_, c) => `\n\n### ${c.trim()}\n\n`);
+  s = s.replace(/<h4\b[^>]*>([\s\S]*?)<\/h4>/gi, (_, c) => `\n\n#### ${c.trim()}\n\n`);
+  s = s.replace(/<h5\b[^>]*>([\s\S]*?)<\/h5>/gi, (_, c) => `\n\n##### ${c.trim()}\n\n`);
+  s = s.replace(/<h6\b[^>]*>([\s\S]*?)<\/h6>/gi, (_, c) => `\n\n###### ${c.trim()}\n\n`);
+
+  // Links: <a href="...">...</a> (process before bold/italic so [text](url) nesting is preserved)
+  s = s.replace(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href, text) => {
+    const t = text.trim() || href;
+    return `[${t}](${href})`;
+  });
+
+  // Images: <img src="..." alt="...">
+  s = s.replace(/<img\b[^>]*\bsrc="([^"]*)"[^>]*\balt="([^"]*)"[^>]*\/?>/gi, (_, src, alt) => `![${alt}](${src})`);
+  s = s.replace(/<img\b[^>]*\bsrc="([^"]*)"[^>]*\/?>/gi, (_, src) => `![](${src})`);
+
+  // Bold / Italic / Strike
+  s = s.replace(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi, (_, c) => `**${c.trim()}**`);
+  s = s.replace(/<(?:em|i)\b[^>]*>([\s\S]*?)<\/(?:em|i)>/gi, (_, c) => `*${c.trim()}*`);
+  s = s.replace(/<(?:del|s|strike)\b[^>]*>([\s\S]*?)<\/(?:del|s|strike)>/gi, (_, c) => `~~${c.trim()}~~`);
 
   // Blockquotes
   s = s.replace(/<blockquote\b[^>]*>([\s\S]*?)<\/blockquote>/gi, (_, c) => {
@@ -88,26 +106,11 @@ function convert(html: string, codeBlocks: string[], inlineCodes: string[]): str
     return `\n\n${quoted}\n\n`;
   });
 
-  // Bold / Italic / Strike
-  s = s.replace(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi, (_, c) => `**${stripTags(c).trim()}**`);
-  s = s.replace(/<(?:em|i)\b[^>]*>([\s\S]*?)<\/(?:em|i)>/gi, (_, c) => `*${stripTags(c).trim()}*`);
-  s = s.replace(/<(?:del|s|strike)\b[^>]*>([\s\S]*?)<\/(?:del|s|strike)>/gi, (_, c) => `~~${stripTags(c).trim()}~~`);
-
-  // Links: <a href="...">...</a>
-  s = s.replace(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href, text) => {
-    const t = stripTags(text).trim() || href;
-    return `[${t}](${href})`;
-  });
-
-  // Images: <img src="..." alt="...">
-  s = s.replace(/<img\b[^>]*\bsrc="([^"]*)"[^>]*\balt="([^"]*)"[^>]*\/?>/gi, (_, src, alt) => `![${alt}](${src})`);
-  s = s.replace(/<img\b[^>]*\bsrc="([^"]*)"[^>]*\/?>/gi, (_, src) => `![](${src})`);
-
   // Lists: <li ...>...</li>
   s = s.replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, (_, c) => {
     const isTaskChecked = /<input[^>]*type="checkbox"[^>]*checked[^>]*>/i.test(c);
     const isTaskUnchecked = /<input[^>]*type="checkbox"[^>]*>/i.test(c);
-    const cleaned = stripTags(c.replace(/<input[^>]*>/gi, "")).trim();
+    const cleaned = c.replace(/<input[^>]*>/gi, "").trim();
     if (isTaskChecked) return `\n- [x] ${cleaned}`;
     if (isTaskUnchecked) return `\n- [ ] ${cleaned}`;
     return `\n- ${cleaned}`;
@@ -137,8 +140,7 @@ function convert(html: string, codeBlocks: string[], inlineCodes: string[]): str
   });
 
   // Paragraphs & Breaks
-  s = s.replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi, (_, c) => `\n\n${stripTags(c).trim()}\n\n`);
-  s = s.replace(/<br\s*\/?>/gi, "\n");
+  s = s.replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi, (_, c) => `\n\n${c.trim()}\n\n`);
   s = s.replace(/<hr\s*\/?>/gi, "\n\n---\n\n");
 
   // Divs / Spans / remaining tags

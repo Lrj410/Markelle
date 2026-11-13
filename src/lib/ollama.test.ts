@@ -43,6 +43,12 @@ describe("ollama URL whitelist and LAN policies", () => {
     expect(() => assertAllowedUrl("https://api.deepseek.com", true)).toThrow();
   });
 
+  it("rejects malformed IP addresses with octets exceeding 255", () => {
+    expect(() => assertAllowedUrl("http://192.168.1.256:11434", true)).toThrow();
+    expect(() => assertAllowedUrl("http://10.999.0.1:11434", true)).toThrow();
+    expect(() => assertAllowedUrl("http://172.32.0.1:11434", true)).toThrow();
+  });
+
   it("rejects non-http(s) schemes", () => {
     expect(() => assertAllowedUrl("file:///etc/passwd")).toThrow();
     expect(() => assertAllowedUrl("ftp://127.0.0.1/x")).toThrow();

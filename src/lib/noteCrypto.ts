@@ -55,8 +55,9 @@ export interface EncryptedBlob {
 }
 
 export function isEncryptedNote(source: string): boolean {
+  if (!source) return false;
   const t = source.trim();
-  if (!t.startsWith("{")) return false;
+  if (!t.startsWith("{") || !t.includes(ENC_MAGIC)) return false;
   try {
     const j = JSON.parse(t) as EncryptedBlob;
     return j?.magic === ENC_MAGIC && j.v === 1;

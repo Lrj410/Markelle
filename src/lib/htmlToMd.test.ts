@@ -56,5 +56,29 @@ describe("htmlToMarkdown", () => {
     const md = htmlToMarkdown(html);
     expect(md).toContain("> const a: List<T> = [];");
   });
+
+  it("preserves links inside bold or italic formatting", () => {
+    const html = '<p>Check <strong><a href="https://example.com">Important Link</a></strong> now.</p>';
+    const md = htmlToMarkdown(html);
+    expect(md).toContain("Check **[Important Link](https://example.com)** now.");
+  });
+
+  it("preserves nested bold and italic tags", () => {
+    const html = '<p>This is <strong><em>bold and italic</em></strong> text.</p>';
+    const md = htmlToMarkdown(html);
+    expect(md).toContain("This is ***bold and italic*** text.");
+  });
+
+  it("preserves line breaks inside paragraphs", () => {
+    const html = '<p>First line<br>Second line</p>';
+    const md = htmlToMarkdown(html);
+    expect(md).toContain("First line\nSecond line");
+  });
+
+  it("preserves links inside headings", () => {
+    const html = '<h1><a href="https://example.com">Heading Link</a></h1>';
+    const md = htmlToMarkdown(html);
+    expect(md).toContain("# [Heading Link](https://example.com)");
+  });
 });
 

@@ -22,9 +22,14 @@ class LocalAiAttemptsError extends Error {
 // Loopback addresses: IPv4 127.0.0.1, localhost, IPv6 [::1]
 const LOOPBACK_HOST = /^(127\.0\.0\.1|localhost|\[::1\]|localhost6)$/i;
 
+// Strictly bounded 0-255 octet pattern
+const OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)";
+
 // Private LAN ranges: 192.168.x.x, 10.x.x.x, 172.16-31.x.x (literal IPs only — no *.local DNS)
-const LAN_HOST =
-  /^(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})$/i;
+const LAN_HOST = new RegExp(
+  `^(?:192\\.168\\.${OCTET}\\.${OCTET}|10\\.${OCTET}\\.${OCTET}\\.${OCTET}|172\\.(?:1[6-9]|2\\d|3[0-1])\\.${OCTET}\\.${OCTET})$`,
+  "i",
+);
 
 export function assertAllowedUrl(baseUrl: string, allowLan = false): string {
   const trimmed = baseUrl.trim().replace(/\/$/, "");

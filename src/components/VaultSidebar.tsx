@@ -464,13 +464,21 @@ function VaultSidebarInner({
         onRefresh();
       } else {
         const parent = parentDirOf(prompt.target.path);
-        const toPath = joinPath(parent, name);
+        let finalName = name;
+        if (prompt.target.kind === "file") {
+          const oldExtMatch = prompt.target.path.match(/\.[^./\\]+$/);
+          const oldExt = oldExtMatch ? oldExtMatch[0] : "";
+          if (oldExt && !name.includes(".")) {
+            finalName = `${name}${oldExt}`;
+          }
+        }
+        const toPath = joinPath(parent, finalName);
         if (pathsEqual(toPath, prompt.target.path)) {
           setPrompt(null);
           return;
         }
         await vaultRename(vault.root, prompt.target.path, toPath);
-        report(t("vault.renamed", { name }));
+        report(t("vault.renamed", { name: finalName }));
         setPrompt(null);
         await onRenamePath?.(prompt.target.path, toPath, prompt.target.kind === "dir");
         onRefresh();
@@ -535,8 +543,8 @@ function VaultSidebarInner({
     }
     const menuW = 168;
     const menuH = 160;
-    const x = Math.min(Math.max(8, e.clientX), window.innerWidth - menuW - 8);
-    const y = Math.min(Math.max(8, e.clientY), window.innerHeight - menuH - 8);
+    const x = Math.max(8, Math.min(e.clientX, window.innerWidth - menuW - 8));
+    const y = Math.max(8, Math.min(e.clientY, window.innerHeight - menuH - 8));
     setCtx({ x, y, target });
   }, []);
 
