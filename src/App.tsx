@@ -1,6 +1,5 @@
 import {
   lazy,
-  startTransition,
   Suspense,
   useCallback,
   useEffect,
@@ -68,15 +67,10 @@ import {
   registerAccess,
   statMarkdownFile,
   writeMarkdownFile,
-  type OpenedFile,
 } from "./lib/files";
-import {
-  formatHydrateStatus,
-  hydrateLargeFile,
-  largeFileClose,
-  listenLargeFileProgress,
-} from "./lib/largeFile";
+import { largeFileClose } from "./lib/largeFile";
 import { formatAppError } from "./lib/errors";
+import { reportNonFatal } from "./lib/reportNonFatal";
 import {
   clearRecent,
   flushStore,
@@ -165,6 +159,7 @@ import { useWindowLifecycle } from "./hooks/useWindowLifecycle";
 import { useVaultActions } from "./hooks/useVaultActions";
 import { useAttachments } from "./hooks/useAttachments";
 import { useDebouncedValue } from "./hooks/useDebouncedValue";
+import { useLargeFileHydration } from "./hooks/useLargeFileHydration";
 import { clampFontSize } from "./lib/fontSize";
 import "./styles/app.css";
 
@@ -229,10 +224,6 @@ function App() {
   const openGenRef = useRef(0);
   /** Live source editor for drag-drop insert-at-cursor. */
   const editorViewRef = useRef<import("@codemirror/view").EditorView | null>(null);
-  /** Per-tab hydrate generation — bump to cancel in-flight chunk loops. */
-  const hydrateGenRef = useRef<Map<string, number>>(new Map());
-  /** Per-tab progress unlisten, so a closed tab cannot leak its listener. */
-  const hydrateUnlistenRef = useRef<Map<string, () => void>>(new Map());
   const pendingHeadingRef = useRef<string | null>(null);
   const pendingLineRef = useRef<number | null>(null);
   const tocOwnerRef = useRef<string | null>(null);
@@ -241,6 +232,13 @@ function App() {
   const snoozedDiskRef = useRef<{ path: string; mtimeMs: number } | null>(null);
   /** Always-current keydown handler; the window listener is registered once (no per-keystroke churn). */
   const keyHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
+
+  const { startHydrate, cancelHydrate } = useLargeFileHydration({
+    setTabs,
+    tabsRef,
+    activeIdRef,
+    setStatus,
+  });
 
   const vaultFiles = useMemo(
     () => (vault ? flattenVaultFiles(vault.root, vault.tree) : []),
@@ -785,110 +783,6 @@ function App() {
     loadVault,
   ]);
 
-  const startHydrate = useCallback((tabId: string, opened: OpenedFile) => {
-    if (!opened.truncated) return;
-    const gen = (hydrateGenRef.current.get(tabId) ?? 0) + 1;
-    hydrateGenRef.current.set(tabId, gen);
-    const pathKey = opened.path.replace(/\\/g, "/").toLowerCase();
-
-    // Mark as backend-buffered immediately — never grow `content` during hydrate.
-    // Seed already lives in Rust from read_markdown_file → viewing is ready now.
-    setTabs((prev) => {
-      const next = prev.map((t) =>
-        t.id === tabId
-          ? {
-              ...t,
-              backendBuffer: true,
-              large: true,
-              truncated: true,
-              hydrateRatio: Math.max(0.01, (opened.bytesRead ?? 0) / Math.max(1, opened.size)),
-              largeDirty: false,
-            }
-          : t,
-      );
-      tabsRef.current = next;
-      return next;
-    });
-
-    let unlisten: (() => void) | undefined;
-    let lastUiMs = 0;
-    let lastPct = -1;
-    let lastLineCount = -1;
-    let sawReady = false;
-    void listenLargeFileProgress((p) => {
-      if (hydrateGenRef.current.get(tabId) !== gen) return;
-      if (p.path.replace(/\\/g, "/").toLowerCase() !== pathKey) return;
-      const pct = p.size > 0 ? Math.floor((p.bytesRead / p.size) * 100) : 0;
-      const now = Date.now();
-      const readyEdge = Boolean(p.ready) && !sawReady;
-      if (p.ready) sawReady = true;
-      const meaningful =
-        p.done ||
-        readyEdge ||
-        Boolean(p.error) ||
-        pct !== lastPct ||
-        (p.lineCount || 0) !== lastLineCount;
-      // Cap App re-renders while indexing — only push UI on % / line-count edges.
-      if (!meaningful && now - lastUiMs < 400) return;
-      lastUiMs = now;
-      lastPct = pct;
-      lastLineCount = p.lineCount || 0;
-      // Non-urgent: keep scroll/input responsive during hydrate (Vercel rerender-transitions).
-      startTransition(() => {
-        setTabs((prev) => {
-          const next = prev.map((t) =>
-            t.id === tabId
-              ? {
-                  ...t,
-                  // Keep first-paint preview content — do NOT assign full file text.
-                  bytesRead: p.bytesRead,
-                  hydrateRatio: p.size > 0 ? p.bytesRead / p.size : 1,
-                  truncated: !p.done,
-                  backendBuffer: true,
-                  lineCount: p.lineCount || t.lineCount,
-                  ...(p.done && !p.error
-                    ? { truncated: false, hydrateRatio: 1, largeDirty: false }
-                    : {}),
-                }
-              : t,
-          );
-          tabsRef.current = next;
-          return next;
-        });
-        if (activeIdRef.current === tabId) {
-          setStatus(formatHydrateStatus(p));
-        }
-      });
-      if (p.done) {
-        unlisten?.();
-        hydrateUnlistenRef.current.delete(tabId);
-        if (p.error) setStatus(formatAppError(p.error, t("app.largeFileLoadFailed")));
-      }
-    }).then((fn) => {
-      unlisten = fn;
-      // A close may have raced us here — then it is already cancelled.
-      if (hydrateGenRef.current.get(tabId) === gen) {
-        hydrateUnlistenRef.current.set(tabId, fn);
-      } else {
-        fn();
-      }
-    });
-
-    void hydrateLargeFile(opened.path).catch((err) => {
-      unlisten?.();
-      hydrateUnlistenRef.current.delete(tabId);
-      if (hydrateGenRef.current.get(tabId) !== gen) return;
-      setStatus(formatAppError(err, t("app.largeFileLoadFailed")));
-      setTabs((prev) => {
-        const next = prev.map((t) =>
-          t.id === tabId ? { ...t, truncated: true, hydrateRatio: t.hydrateRatio ?? 0 } : t,
-        );
-        tabsRef.current = next;
-        return next;
-      });
-    });
-  }, []);
-
   const openPath = useCallback(async (
     path: string,
     forceFull = false,
@@ -1028,14 +922,11 @@ function App() {
               return;
             }
           }
-          hydrateGenRef.current.set(
-            victim.id,
-            (hydrateGenRef.current.get(victim.id) ?? 0) + 1,
-          );
-          hydrateUnlistenRef.current.get(victim.id)?.();
-          hydrateUnlistenRef.current.delete(victim.id);
+          cancelHydrate(victim.id);
           if (victim.backendBuffer || victim.large) {
-            void largeFileClose(victim.path).catch(() => {});
+            void largeFileClose(victim.path).catch((err) =>
+              reportNonFatal("largeFileClose.victim", err),
+            );
           }
           const pruned = tabsRef.current.filter((t) => t.id !== victim.id);
           tabsRef.current = pruned;
@@ -1115,7 +1006,7 @@ function App() {
         setOpeningFile(false);
       }
     }
-  }, [startHydrate]);
+  }, [startHydrate, cancelHydrate]);
 
   const handleWikiOpen = useCallback(
     (path: string, heading?: string) => {
@@ -1316,9 +1207,7 @@ function App() {
               path,
               latest.content,
               s.historyMaxVersions,
-            ).catch(() => {
-              /* history is best-effort */
-            });
+            ).catch((err) => reportNonFatal("historySaveSnapshot", err));
           }
         }
       } catch (err) {
@@ -1425,15 +1314,11 @@ function App() {
       if (!tab) return;
       if (!(await confirmCloseTab(tab))) return;
 
-      hydrateGenRef.current.set(id, (hydrateGenRef.current.get(id) ?? 0) + 1);
-      // Bumping the generation makes the progress callback bail out, so the
-      // listener would never be released — unhook it here instead.
-      hydrateUnlistenRef.current.get(id)?.();
-      hydrateUnlistenRef.current.delete(id);
+      cancelHydrate(id);
       if (tab.backendBuffer || tab.large) {
-        void largeFileClose(tab.path).catch(() => {
-          /* ignore */
-        });
+        void largeFileClose(tab.path).catch((err) =>
+          reportNonFatal("largeFileClose.tab", err),
+        );
       }
       const prev = tabsRef.current;
       const index = prev.findIndex((item) => item.id === id);
@@ -1449,7 +1334,7 @@ function App() {
         }
       }
     },
-    [activeId, confirmCloseTab],
+    [activeId, confirmCloseTab, cancelHydrate],
   );
 
   const openActiveInNewWindow = useCallback(async () => {
@@ -3064,11 +2949,11 @@ function App() {
         if (!(await confirmCloseTab(t))) return;
       }
       for (const t of others) {
-        hydrateGenRef.current.set(t.id, (hydrateGenRef.current.get(t.id) ?? 0) + 1);
-        hydrateUnlistenRef.current.get(t.id)?.();
-        hydrateUnlistenRef.current.delete(t.id);
+        cancelHydrate(t.id);
         if (t.backendBuffer || t.large) {
-          void largeFileClose(t.path).catch(() => {});
+          void largeFileClose(t.path).catch((err) =>
+            reportNonFatal("largeFileClose.others", err),
+          );
         }
       }
       const next = tabsRef.current.filter((t) => t.id === id);
@@ -3076,7 +2961,7 @@ function App() {
       setTabs(next);
       setActiveId(id);
     },
-    [confirmCloseTab],
+    [confirmCloseTab, cancelHydrate],
   );
 
   const handleCloseTabsToRight = useCallback(
@@ -3088,11 +2973,11 @@ function App() {
         if (!(await confirmCloseTab(t))) return;
       }
       for (const t of rightTabs) {
-        hydrateGenRef.current.set(t.id, (hydrateGenRef.current.get(t.id) ?? 0) + 1);
-        hydrateUnlistenRef.current.get(t.id)?.();
-        hydrateUnlistenRef.current.delete(t.id);
+        cancelHydrate(t.id);
         if (t.backendBuffer || t.large) {
-          void largeFileClose(t.path).catch(() => {});
+          void largeFileClose(t.path).catch((err) =>
+            reportNonFatal("largeFileClose.right", err),
+          );
         }
       }
       const next = tabsRef.current.slice(0, idx + 1);
@@ -3102,15 +2987,15 @@ function App() {
         setActiveId(id);
       }
     },
-    [confirmCloseTab],
+    [confirmCloseTab, cancelHydrate],
   );
 
   const handleCopyPath = useCallback(async (path: string) => {
     try {
       await navigator.clipboard.writeText(path);
       setStatus(t("tabs.pathCopied"));
-    } catch {
-      /* ignore */
+    } catch (err) {
+      reportNonFatal("clipboard.copyPath", err);
     }
   }, []);
 

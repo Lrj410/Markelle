@@ -238,20 +238,7 @@ const messages = {
     "ailib.diagOllamaChatErr": "Ollama /api/chat: {error}",
     "ailib.diagOllamaGenEmpty": "Ollama /api/generate 返回空内容",
     "ailib.diagOllamaGenHttp": "Ollama /api/generate HTTP {status}",
-    "ailib.diagOllamaGenErr": "Ollama /api/generate: {error}",
-    "ailib.gatewayUnreachable":
-      "无法连通网关服务。若在当前电脑运行，推荐点击上方快捷按钮填入 http://127.0.0.1:7331",
-    "ailib.gatewayResponseError": "CogniStack 响应错误 ({status}): {detail}",
-    "ailib.gatewayCallFailed": "CogniStack 调用失败: {error}",
-    "ailib.summarizing": "CogniStack 正在后台提炼长期记忆…",
-    "ailib.memoryUpdated": "CogniStack 长期记忆已更新（水位 {watermark}）",
-    "ailib.memorySkipped": "CogniStack 记忆提炼跳过：{error}",
-    "ailib.emergencyDropped":
-      "上下文预算超限：CogniStack 紧急裁去了 {count} 条历史对话（建议沉淀长期记忆）",
-    "ailib.budgetReady": "CogniStack 预算装配就绪",
-    "ailib.budgetWithTokens": "CogniStack 预算已装配 (消耗 {tokens} / 上限 {limit} Tokens)",
-    "ailib.fallbackError": "CogniStack 连接降级: {error}，已自动切换为内置引擎",
-    "ailib.gatewayError": "CogniStack 网关异常 ({error})，已平滑切换为内置引擎",
+    "ailib.diagOllamaGenErr": "Ollama /api/generate: {error}",
     "ailib.pluginEnableFirst": "请先启用插件「{name}」",
     "ailib.pluginEnabled": "{name} 已开启",
     "ailib.pluginDisabled": "{name} 已关闭",
@@ -332,41 +319,7 @@ const messages = {
     "settings.ollamaAllowRemoteLabel": "允许外部模型 API（公网 / 云端）",
     "settings.ollamaAllowRemoteDesc":
       "允许连接非本机、非局域网的 OpenAI 兼容 HTTPS/HTTP 端点（如 OpenAI、DeepSeek）。开启后，对话与笔记上下文将发往该服务商",
-    "settings.ollamaProviderFallback": "AI 端点",
-    "settings.engineHead": "上下文与记忆引擎 (Context & Memory Engine)",
-    "settings.engineDesc":
-      "Markelle 使用内置滑动窗口记忆组织多轮对话上下文。",
-    "settings.engineBuiltinTitle": "Markelle 内置引擎",
-    "settings.engineBuiltinBadge": "原生零配置",
-    "settings.engineBuiltinDesc":
-      "多轮智能滑动窗口，内置 Markdown 代码块与段落完整性保护，无需额外启动外部记忆服务。",
-    "settings.engineCogniTitle": "🧠 CogniStack 融合引擎",
-    "settings.engineCogniBadge": "高级 Token 预算",
-    "settings.engineCogniDesc":
-      "外接 CogniStack 网关，支持复杂提示词装配、严格 Token 预算软裁剪、水位触发与长期记忆块闭环。",
-    "settings.cogniPanelTitle": "CogniStack 网关连接配置",
-    "settings.cogniUrlLabel": "CogniStack 网关地址 (URL)",
-    "settings.cogniPresetsLabel": "一键填入网关预设：",
-    "settings.cogniPresetLocal": "⚡ 本机主网关 (127.0.0.1:7331)",
-    "settings.cogniPresetLan": "🌐 局域网端口 (127.0.0.1:7332)",
-    "settings.cogniApiKeyLabel": "CogniStack 访问密钥 / Key (可选)",
-    "settings.cogniApiKeyDesc": "若网关启动时启用了 `--key` 或 `--local-key` 鉴权时填入",
-    "settings.cogniApiKeyPlaceholder": "留空即表示无需密码鉴权",
-    "settings.cogniTokenLimitLabel": "上下文总预算上限 (Tokens)",
-    "settings.cogniToken4096": "4,096 tokens (小型轻量)",
-    "settings.cogniToken8192": "8,192 tokens (标准推荐)",
-    "settings.cogniToken16384": "16,384 tokens (长文深度)",
-    "settings.cogniToken32768": "32,768 tokens (超大窗口)",
-    "settings.cogniToken65536": "65,536 tokens (极限容量)",
-    "settings.cogniCharsPerTokenLabel": "字数 Token 转换系数 (charsPerToken)",
-    "settings.cogniCpt1": "1.0（保守 1字=1token，严格防超顶）",
-    "settings.cogniCpt2": "2.0（推荐 中英双语/笔记标准比）",
-    "settings.cogniCpt3": "3.0（激进 英文/代码较多时选用）",
-    "settings.cogniTesting": "正在测试 CogniStack...",
-    "settings.cogniTest": "测试 CogniStack 连接",
-    "settings.cogniOnline": "✓ CogniStack 引擎在线 (v{version})",
-    "settings.cogniOffline": "✗ {error}",
-    "settings.cogniNoService": "未在目标端口检测到服务",
+    "settings.ollamaProviderFallback": "AI 端点",
     "settings.tuningHead": "AI 行为与模型微调 (Persona & Tuning)",
     "settings.systemPromptLabel": "系统角色设定 (System Prompt)",
     "settings.systemPromptDesc": "注入大模型顶部的全局指令，约束其回答格式与行文风格",
@@ -764,16 +717,13 @@ const messages = {
     "ai.heroBody": "连接本机推理工具，或开启外部模型 API（OpenAI 兼容）。",
     "ai.heroHint": "点击上方快捷指令，或在下方输入指令，与当前笔记进行深度创作与重构。",
     "ai.serverOk": "已连接 {provider} · 模型: {model}",
-    "ai.serverDown": "端点未响应，请检查服务地址、密钥与网络策略",
-    "ai.builtinMemory": "Markelle 内置滑动窗口记忆",
+    "ai.serverDown": "端点未响应，请检查服务地址、密钥与网络策略",
     "ai.memoryShort": "本机",
     "ai.endpointLocal": "本机 loopback 端点",
     "ai.endpointLan": "局域网私有端点已允许",
     "ai.endpointRemote": "外部 / 云端模型 API 已允许（内容会离开本机）",
     "ai.endpointLanShort": "局域网",
-    "ai.endpointRemoteShort": "云端 API",
-    "ai.memoryBlocks": "记忆库: {n} 块",
-    "ai.cogniOpenTitle": "点击打开 CogniStack 长期记忆中枢与水位看板",
+    "ai.endpointRemoteShort": "云端 API",
     "ai.modelDefault": "默认",
     "ai.localProvider": "AI 端点",
     "ai.you": "你",
@@ -792,24 +742,8 @@ const messages = {
     "ai.savedAsNote": "已存为笔记",
     "ai.saveAsNoteBtn": "存为新笔记",
     "ai.retry": "用同一指令重新生成",
-    "ai.retryBtn": "重试",
-    "ai.memoryModalTitle": "CogniStack 长期记忆中枢",
-    "ai.close": "关闭",
-    "ai.memoryStatBlocks": "长期记忆块",
-    "ai.memoryStatRounds": "已沉淀轮次",
-    "ai.memoryStatWaterline": "水位标记 ID",
-    "ai.memoryStatTokens": "Prompt 消耗 Token",
-    "ai.memoryStatPrefix": "KV-Cache 复用率",
-    "ai.memoryWaterlineInit": "初始(未推进)",
-    "ai.memoryBlocksHeading": "已沉淀的高密度五段式记忆块内容：",
-    "ai.memoryEmpty": "暂未生成长期记忆块。",
-    "ai.memoryEmptyHint": "当对话达到批次设定时，CogniStack 会在后台自动提炼并折叠老对话。",
-    "ai.memoryBlockLabel": "记忆块 #{n}",
-    "ai.memoryThrough": "推进至: {id}",
-    "ai.memoryLatest": "最新",
-    "ai.memoryResetDone": "CogniStack 长期记忆与水位已重置",
-    "ai.memoryReset": "清空重置记忆",
-    "ai.memoryDone": "完成并返回",
+    "ai.retryBtn": "重试",
+    "ai.close": "关闭",
     "welcome.newNoteHint": "起草空白文档",
     "welcome.cmdHint": "快速命令与搜索",
     "large.hydrateDone": "已完整加载 · {size} · {lines} 行",
@@ -1051,20 +985,7 @@ const messages = {
     "ailib.diagOllamaChatErr": "Ollama /api/chat: {error}",
     "ailib.diagOllamaGenEmpty": "Ollama /api/generate returned empty content",
     "ailib.diagOllamaGenHttp": "Ollama /api/generate HTTP {status}",
-    "ailib.diagOllamaGenErr": "Ollama /api/generate: {error}",
-    "ailib.gatewayUnreachable":
-      "Cannot reach the gateway. If it runs on this machine, use the quick button above to fill http://127.0.0.1:7331",
-    "ailib.gatewayResponseError": "CogniStack response error ({status}): {detail}",
-    "ailib.gatewayCallFailed": "CogniStack call failed: {error}",
-    "ailib.summarizing": "CogniStack is distilling long-term memory in the background…",
-    "ailib.memoryUpdated": "CogniStack long-term memory updated (watermark {watermark})",
-    "ailib.memorySkipped": "CogniStack memory distillation skipped: {error}",
-    "ailib.emergencyDropped":
-      "Context budget exceeded: CogniStack emergency-trimmed {count} history turns (consider distilling long-term memory)",
-    "ailib.budgetReady": "CogniStack budget assembled",
-    "ailib.budgetWithTokens": "CogniStack budget assembled ({tokens} / {limit} tokens)",
-    "ailib.fallbackError": "CogniStack connection downgraded: {error}; switched to built-in engine",
-    "ailib.gatewayError": "CogniStack gateway error ({error}); smoothly switched to built-in engine",
+    "ailib.diagOllamaGenErr": "Ollama /api/generate: {error}",
     "ailib.pluginEnableFirst": "Enable plugin “{name}” first",
     "ailib.pluginEnabled": "{name} enabled",
     "ailib.pluginDisabled": "{name} disabled",
@@ -1145,41 +1066,7 @@ const messages = {
     "settings.ollamaAllowRemoteLabel": "Allow external model APIs (public / cloud)",
     "settings.ollamaAllowRemoteDesc":
       "Allow non-loopback, non-LAN OpenAI-compatible HTTPS/HTTP endpoints (e.g. OpenAI, DeepSeek). When enabled, chat and note context are sent to that provider",
-    "settings.ollamaProviderFallback": "AI endpoint",
-    "settings.engineHead": "Context & Memory Engine",
-    "settings.engineDesc":
-      "Markelle uses a built-in sliding-window memory for multi-turn chat.",
-    "settings.engineBuiltinTitle": "Markelle built-in engine",
-    "settings.engineBuiltinBadge": "Native · zero config",
-    "settings.engineBuiltinDesc":
-      "Multi-turn sliding window with Markdown code-block and paragraph integrity protection. No external memory service required.",
-    "settings.engineCogniTitle": "🧠 CogniStack fusion engine",
-    "settings.engineCogniBadge": "Advanced token budget",
-    "settings.engineCogniDesc":
-      "Connects to a CogniStack gateway for complex prompt assembly, strict token-budget soft trimming, watermark triggering and long-term memory blocks.",
-    "settings.cogniPanelTitle": "CogniStack gateway connection",
-    "settings.cogniUrlLabel": "CogniStack gateway URL",
-    "settings.cogniPresetsLabel": "Gateway presets:",
-    "settings.cogniPresetLocal": "⚡ Local main gateway (127.0.0.1:7331)",
-    "settings.cogniPresetLan": "🌐 LAN port (127.0.0.1:7332)",
-    "settings.cogniApiKeyLabel": "CogniStack access key (optional)",
-    "settings.cogniApiKeyDesc": "Fill in when the gateway was started with `--key` or `--local-key` auth",
-    "settings.cogniApiKeyPlaceholder": "Leave empty if no password auth is required",
-    "settings.cogniTokenLimitLabel": "Total context budget (tokens)",
-    "settings.cogniToken4096": "4,096 tokens (small & light)",
-    "settings.cogniToken8192": "8,192 tokens (standard, recommended)",
-    "settings.cogniToken16384": "16,384 tokens (deep long-form)",
-    "settings.cogniToken32768": "32,768 tokens (extra large window)",
-    "settings.cogniToken65536": "65,536 tokens (extreme capacity)",
-    "settings.cogniCharsPerTokenLabel": "Chars-per-token ratio",
-    "settings.cogniCpt1": "1.0 (conservative: 1 char = 1 token, strict overflow guard)",
-    "settings.cogniCpt2": "2.0 (recommended for mixed CJK/English notes)",
-    "settings.cogniCpt3": "3.0 (aggressive: use when mostly English/code)",
-    "settings.cogniTesting": "Testing CogniStack…",
-    "settings.cogniTest": "Test CogniStack connection",
-    "settings.cogniOnline": "✓ CogniStack engine online (v{version})",
-    "settings.cogniOffline": "✗ {error}",
-    "settings.cogniNoService": "No service detected on the target port",
+    "settings.ollamaProviderFallback": "AI endpoint",
     "settings.tuningHead": "AI behaviour & model tuning",
     "settings.systemPromptLabel": "System prompt (persona)",
     "settings.systemPromptDesc": "Global instruction injected at the top of the model to constrain its answer format and tone",
@@ -1578,16 +1465,13 @@ const messages = {
     "ai.heroBody": "Connect a local inference stack, or enable an external OpenAI-compatible API.",
     "ai.heroHint": "Use a quick action above, or type below to rewrite and extend the current note.",
     "ai.serverOk": "Connected {provider} · model: {model}",
-    "ai.serverDown": "Endpoint not responding — check URL, API key, and network policy",
-    "ai.builtinMemory": "Markelle built-in sliding-window memory",
+    "ai.serverDown": "Endpoint not responding — check URL, API key, and network policy",
     "ai.memoryShort": "Local",
     "ai.endpointLocal": "Loopback endpoint",
     "ai.endpointLan": "Private LAN endpoints allowed",
     "ai.endpointRemote": "External / cloud model APIs allowed (content leaves this machine)",
     "ai.endpointLanShort": "LAN",
-    "ai.endpointRemoteShort": "Cloud API",
-    "ai.memoryBlocks": "Memory: {n} blocks",
-    "ai.cogniOpenTitle": "Memory inspector (removed)",
+    "ai.endpointRemoteShort": "Cloud API",
     "ai.modelDefault": "default",
     "ai.localProvider": "AI endpoint",
     "ai.you": "You",
@@ -1606,24 +1490,8 @@ const messages = {
     "ai.savedAsNote": "Saved as note",
     "ai.saveAsNoteBtn": "Save as note",
     "ai.retry": "Regenerate with the same prompt",
-    "ai.retryBtn": "Retry",
-    "ai.memoryModalTitle": "CogniStack long-term memory",
-    "ai.close": "Close",
-    "ai.memoryStatBlocks": "Memory blocks",
-    "ai.memoryStatRounds": "Settled rounds",
-    "ai.memoryStatWaterline": "Waterline message ID",
-    "ai.memoryStatTokens": "Prompt tokens",
-    "ai.memoryStatPrefix": "KV-Cache reuse ratio",
-    "ai.memoryWaterlineInit": "Initial (not advanced)",
-    "ai.memoryBlocksHeading": "Settled high-density memory blocks:",
-    "ai.memoryEmpty": "No long-term memory blocks yet.",
-    "ai.memoryEmptyHint": "When the conversation hits the batch threshold, CogniStack settles and folds older turns.",
-    "ai.memoryBlockLabel": "Block #{n}",
-    "ai.memoryThrough": "Through: {id}",
-    "ai.memoryLatest": "latest",
-    "ai.memoryResetDone": "CogniStack memory and waterline reset",
-    "ai.memoryReset": "Reset memory",
-    "ai.memoryDone": "Done",
+    "ai.retryBtn": "Retry",
+    "ai.close": "Close",
     "welcome.newNoteHint": "Draft a blank document",
     "welcome.cmdHint": "Quick commands & search",
     "large.hydrateDone": "Fully loaded · {size} · {lines} lines",

@@ -9,7 +9,8 @@
 ### 变更
 - **移除 CogniStack**：删除网关客户端、长期记忆 UI、设置项与相关测试；仅保留内置滑动窗口记忆。
 - **外部模型 API**：新增「允许外部模型 API」开关与 OpenAI / DeepSeek / Moonshot / SiliconFlow 等预设；CSP `connect-src` 放行 `https:`；默认仍仅本机，公网需显式开启。
-- **文案**：去掉 README / 关于 / 安装包描述等处的「本地优先 / local-first / 数据不出本机」强调用语。
+- **文案**：去掉 README / 关于 / 安装包描述等处的「本地优先 / local-first / 数据不出本机」强调用语；清理失效 CogniStack i18n 键。
+- **工程**：`App.tsx` 抽出 `useLargeFileHydration`；非致命错误统一 `reportNonFatal`；Release `verify` 对齐 CI（audit / build / `cargo fmt`）。
 - **ACL**：独立打开笔记时，正文引用的子目录媒体按**文件级**授权（`allow_media_file`），不开放所在文件夹。
 - 版本号同步为 `0.1.4`。
 
