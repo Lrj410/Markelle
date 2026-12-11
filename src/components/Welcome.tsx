@@ -4,6 +4,7 @@ import type { RecentEntry } from "../lib/types";
 import { t } from "../lib/i18n";
 import { useLocale } from "../hooks/useLocale";
 import { formatChord } from "../lib/modKey";
+import { IconFile, IconFolder, IconPlus, IconSearch } from "./ui/icons";
 
 interface Props {
   recent: RecentEntry[];
@@ -92,10 +93,7 @@ export function Welcome({
               title={t("welcome.openFile")}
             >
               <div className="welcome-card-icon welcome-icon-file">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
-                  <polyline points="14 2 14 8 20 8" />
-                </svg>
+                <IconFile size={20} />
               </div>
               <div className="welcome-card-info">
                 <span className="welcome-card-title">{t("welcome.openFile")}</span>
@@ -111,9 +109,7 @@ export function Welcome({
               title={t("welcome.openVault")}
             >
               <div className="welcome-card-icon welcome-icon-vault">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
-                </svg>
+                <IconFolder size={20} />
               </div>
               <div className="welcome-card-info">
                 <span className="welcome-card-title">{t("welcome.openVault")}</span>
@@ -130,9 +126,7 @@ export function Welcome({
                 title={t("welcome.newNote")}
               >
                 <div className="welcome-card-icon welcome-icon-new">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
+                  <IconPlus size={20} />
                 </div>
                 <div className="welcome-card-info">
                   <span className="welcome-card-title">{t("welcome.newNote")}</span>
@@ -150,10 +144,7 @@ export function Welcome({
                 title={t("welcome.commandPalette")}
               >
                 <div className="welcome-card-icon welcome-icon-cmd">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="11" cy="11" r="8" />
-                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                  </svg>
+                  <IconSearch size={20} />
                 </div>
                 <div className="welcome-card-info">
                   <span className="welcome-card-title">{t("welcome.commandPalette")}</span>
@@ -170,9 +161,7 @@ export function Welcome({
           <section className="recent recent-vaults">
             <div className="recent-head">
               <h2>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
-                </svg>
+                <IconFolder size={15} />
                 {t("welcome.recentVaults")}
                 <span className="recent-count">{recentVaults.length}</span>
               </h2>
@@ -182,7 +171,9 @@ export function Welcome({
                 <li key={path}>
                   <button type="button" onClick={() => onOpenVaultPath(path)} title={path}>
                     <div className="recent-item-row">
-                      <span className="recent-item-icon">📁</span>
+                      <span className="recent-item-icon">
+                        <IconFolder size={14} />
+                      </span>
                       <span className="recent-name">{path.split(/[/\\]/).pop() ?? path}</span>
                     </div>
                     <span className="recent-path">{shortenPath(path)}</span>
@@ -198,10 +189,7 @@ export function Welcome({
           <section className="recent recent-files">
             <div className="recent-head">
               <h2>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
-                  <polyline points="14 2 14 8 20 8" />
-                </svg>
+                <IconFile size={15} />
                 {t("welcome.recentFiles")}
                 <span className="recent-count">{recent.length}</span>
               </h2>
@@ -218,7 +206,9 @@ export function Welcome({
                     title={item.path}
                   >
                     <div className="recent-item-row">
-                      <span className="recent-item-icon">📄</span>
+                      <span className="recent-item-icon">
+                        <IconFile size={14} />
+                      </span>
                       <span className="recent-name">{item.name}</span>
                     </div>
                     <span className="recent-path">{shortenPath(item.path)}</span>

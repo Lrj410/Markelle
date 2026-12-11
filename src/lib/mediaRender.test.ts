@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseEmbedSize } from "./obsidian";
 import { promoteMediaElements, renderMarkdown, resolveLocalUrl } from "./markdown";
 import { toGatedAssetUrl } from "./assets";
@@ -31,6 +31,26 @@ describe("parseEmbedSize", () => {
       isSizeOnly: false,
       displayAlias: "显示名",
     });
+  });
+});
+
+describe("toGatedAssetUrl", () => {
+  it("uses the WebView2-compatible http://<scheme>.localhost form on Windows", () => {
+    // Regression: a hardcoded `mklasset://localhost/...` URL is never
+    // intercepted by WebView2, so every local image failed to load on Windows.
+    vi.stubGlobal("window", {
+      __TAURI_INTERNALS__: {
+        convertFileSrc: (p: string, protocol = "asset") =>
+          `http://${protocol}.localhost/${encodeURIComponent(p)}`,
+      },
+    });
+    try {
+      expect(toGatedAssetUrl("C:/notes/images/a.png")).toBe(
+        `http://mklasset.localhost/${encodeURIComponent("C:/notes/images/a.png")}`,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -85,6 +105,25 @@ describe("media rendering", () => {
     expect(
       resolveLocalUrl("https://example.com/x.png", "C:/vault", toGatedAssetUrl),
     ).toBe("https://example.com/x.png");
+  });
+
+  it("busts the asset URL once a standalone note's media is resolved", () => {
+    // First paint has no grant yet and 403s; the resolved retry must use a
+    // distinct URL so the WebView does not serve the memoized broken image.
+    const source = "![shot](images/shot.png)";
+    const baseDir = "C:/notes";
+    const plain = renderMarkdown(source, { baseDir, toAssetUrl: toGatedAssetUrl });
+    expect(plain.html).toContain("mklasset:");
+    expect(plain.html).not.toContain("mkv=1");
+
+    const resolved = renderMarkdown(source, {
+      baseDir,
+      toAssetUrl: toGatedAssetUrl,
+      mediaPaths: { "images/shot.png": "C:/notes/images/shot.png" },
+    });
+    expect(resolved.html).toContain(
+      `${toGatedAssetUrl("C:/notes/images/shot.png")}?mkv=1`,
+    );
   });
 });
 

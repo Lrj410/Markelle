@@ -502,8 +502,11 @@ function App() {
   }, [dirty]);
 
   const toggleImmersive = useCallback((force?: boolean) => {
-    const next = force ?? !settingsRef.current.immersive;
-    if (next === settingsRef.current.immersive) return;
+    // Only a real boolean may override the toggle: this is also wired to a
+    // click handler, and a stray event object would be permanently truthy.
+    const current = settingsRef.current.immersive === true;
+    const next = typeof force === "boolean" ? force : !current;
+    if (next === current) return;
     setSettings((s) => ({ ...s, immersive: next }));
     setStatus(next ? t("app.immersiveEntered") : t("app.immersiveExited"));
   }, []);

@@ -10,7 +10,7 @@ import { useLocale } from "../hooks/useLocale";
 import { useModalFocusTrap } from "../hooks/useModalFocusTrap";
 import { Select } from "./Select";
 import { ollamaCheckConnection } from "../lib/ollama";
-import { cogniStackCheckHealth, type CogniStackHealthResult } from "../lib/cognistack";
+import { IconClose } from "./ui/icons";
 
 interface Props {
   open: boolean;
@@ -33,38 +33,17 @@ export function SettingsDialog({ open, settings, onClose, onChange }: Props) {
     error?: string;
   } | null>(null);
 
-  const [testingCogni, setTestingCogni] = useState(false);
-  const [cogniStatus, setCogniStatus] = useState<
-    ({ tested: boolean } & CogniStackHealthResult) | null
-  >(null);
-
   const handleTestOllama = async () => {
     setTestingOllama(true);
     setOllamaStatus(null);
     try {
-      const res = await ollamaCheckConnection(
-        settings.ollamaBaseUrl,
-        settings.ollamaApiKey,
-        settings.ollamaAllowLan,
-      );
+      const res = await ollamaCheckConnection(settings.ollamaBaseUrl, settings.ollamaApiKey, {
+        allowLan: settings.ollamaAllowLan,
+        allowRemote: settings.ollamaAllowRemote,
+      });
       setOllamaStatus({ tested: true, ...res });
     } finally {
       setTestingOllama(false);
-    }
-  };
-
-  const handleTestCogni = async () => {
-    setTestingCogni(true);
-    setCogniStatus(null);
-    try {
-      const res = await cogniStackCheckHealth(
-        settings.cogniStackUrl,
-        settings.cogniStackApiKey,
-        settings.ollamaAllowLan,
-      );
-      setCogniStatus({ tested: true, ...res });
-    } finally {
-      setTestingCogni(false);
     }
   };
 
@@ -132,14 +111,7 @@ export function SettingsDialog({ open, settings, onClose, onChange }: Props) {
             onClick={onClose}
             aria-label={t("settings.closeAria")}
           >
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-              <path
-                d="M3.2 3.2l7.6 7.6M10.8 3.2l-7.6 7.6"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-              />
-            </svg>
+            <IconClose size={14} />
           </button>
         </div>
 
@@ -564,6 +536,30 @@ export function SettingsDialog({ open, settings, onClose, onChange }: Props) {
                         { label: "llama.cpp (8080)", url: "http://127.0.0.1:8080" },
                         { label: "LM Studio (1234)", url: "http://127.0.0.1:1234" },
                         { label: t("settings.presetIpv6"), url: "http://[::1]:11434" },
+                        {
+                          label: "OpenAI",
+                          url: "https://api.openai.com/v1",
+                          remote: true,
+                          model: "gpt-4o-mini",
+                        },
+                        {
+                          label: "DeepSeek",
+                          url: "https://api.deepseek.com/v1",
+                          remote: true,
+                          model: "deepseek-chat",
+                        },
+                        {
+                          label: "Moonshot",
+                          url: "https://api.moonshot.cn/v1",
+                          remote: true,
+                          model: "moonshot-v1-8k",
+                        },
+                        {
+                          label: "SiliconFlow",
+                          url: "https://api.siliconflow.cn/v1",
+                          remote: true,
+                          model: "deepseek-ai/DeepSeek-V3",
+                        },
                       ].map((item) => (
                         <button
                           key={item.url}
@@ -572,7 +568,13 @@ export function SettingsDialog({ open, settings, onClose, onChange }: Props) {
                             "settings-ollama-chip",
                             settings.ollamaBaseUrl.startsWith(item.url) && "is-active",
                           )}
-                          onClick={() => onChange({ ollamaBaseUrl: item.url })}
+                          onClick={() =>
+                            onChange({
+                              ollamaBaseUrl: item.url,
+                              ...(item.remote ? { ollamaAllowRemote: true } : {}),
+                              ...(item.model ? { ollamaModel: item.model } : {}),
+                            })
+                          }
                           title={t("settings.presetFill", { url: item.url })}
                         >
                           {item.label}
@@ -603,6 +605,19 @@ export function SettingsDialog({ open, settings, onClose, onChange }: Props) {
                     className="ui-switch"
                     checked={settings.ollamaAllowLan || false}
                     onChange={(e) => onChange({ ollamaAllowLan: e.target.checked })}
+                    disabled={!settings.ollamaEnabled}
+                  />
+                </label>
+                <label className="settings-row settings-row-check" style={{ marginTop: 6 }}>
+                  <span>
+                    {t("settings.ollamaAllowRemoteLabel")}
+                    <em className="settings-row-desc">{t("settings.ollamaAllowRemoteDesc")}</em>
+                  </span>
+                  <input
+                    type="checkbox"
+                    className="ui-switch"
+                    checked={settings.ollamaAllowRemote || false}
+                    onChange={(e) => onChange({ ollamaAllowRemote: e.target.checked })}
                     disabled={!settings.ollamaEnabled}
                   />
                 </label>
@@ -660,158 +675,6 @@ export function SettingsDialog({ open, settings, onClose, onChange }: Props) {
                           {m}
                         </button>
                       ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Context & Memory Fusion Engine Selection */}
-                <div className="settings-group-title" style={{ marginTop: 20 }}>
-                  {t("settings.engineHead")}
-                </div>
-                <p className="settings-group-desc">{t("settings.engineDesc")}</p>
-
-                <div className="ai-engine-cards">
-                  <div
-                    className={clsx(
-                      "ai-engine-card",
-                      (settings.aiEngineMode || "builtin") === "builtin" && "is-active",
-                    )}
-                    onClick={() => onChange({ aiEngineMode: "builtin" })}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") onChange({ aiEngineMode: "builtin" });
-                    }}
-                  >
-                    <div className="ai-engine-card-head">
-                      <span className="ai-engine-card-title">{t("settings.engineBuiltinTitle")}</span>
-                      <span className="ai-engine-badge">{t("settings.engineBuiltinBadge")}</span>
-                    </div>
-                    <p className="ai-engine-card-desc">{t("settings.engineBuiltinDesc")}</p>
-                  </div>
-
-                  <div
-                    className={clsx(
-                      "ai-engine-card",
-                      settings.aiEngineMode === "cognistack" && "is-active",
-                    )}
-                    onClick={() => onChange({ aiEngineMode: "cognistack" })}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") onChange({ aiEngineMode: "cognistack" });
-                    }}
-                  >
-                    <div className="ai-engine-card-head">
-                      <span className="ai-engine-card-title">{t("settings.engineCogniTitle")}</span>
-                      <span className="ai-engine-badge">{t("settings.engineCogniBadge")}</span>
-                    </div>
-                    <p className="ai-engine-card-desc">{t("settings.engineCogniDesc")}</p>
-                  </div>
-                </div>
-
-                {settings.aiEngineMode === "cognistack" && (
-                  <div className="ai-subpanel-card">
-                    <div className="ai-subpanel-head">
-                      <span className="ai-subpanel-title">
-                        <span>🔌</span> {t("settings.cogniPanelTitle")}
-                      </span>
-                    </div>
-
-                    <div className="ai-field-block">
-                      <label className="ai-field-label">{t("settings.cogniUrlLabel")}</label>
-                      <input
-                        type="text"
-                        className="ai-field-input"
-                        value={settings.cogniStackUrl || "http://127.0.0.1:7331"}
-                        onChange={(e) => onChange({ cogniStackUrl: e.target.value })}
-                        placeholder="http://127.0.0.1:7331"
-                      />
-                    </div>
-
-                    <div className="settings-ollama-presets" style={{ marginTop: 0 }}>
-                      <span className="settings-ollama-models-lbl">{t("settings.cogniPresetsLabel")}</span>
-                      <div className="settings-ollama-model-chips">
-                        {[
-                          { label: t("settings.cogniPresetLocal"), url: "http://127.0.0.1:7331" },
-                          { label: t("settings.cogniPresetLan"), url: "http://127.0.0.1:7332" },
-                        ].map((item) => (
-                          <button
-                            key={item.url}
-                            type="button"
-                            className={clsx(
-                              "settings-ollama-chip",
-                              settings.cogniStackUrl === item.url && "is-active",
-                            )}
-                            onClick={() => onChange({ cogniStackUrl: item.url })}
-                            title={t("settings.presetFill", { url: item.url })}
-                          >
-                            {item.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="ai-field-block">
-                      <label className="ai-field-label">{t("settings.cogniApiKeyLabel")}</label>
-                      <span className="ai-field-desc">{t("settings.cogniApiKeyDesc")}</span>
-                      <input
-                        type="password"
-                        className="ai-field-input"
-                        value={settings.cogniStackApiKey || ""}
-                        onChange={(e) => onChange({ cogniStackApiKey: e.target.value })}
-                        placeholder={t("settings.cogniApiKeyPlaceholder")}
-                      />
-                    </div>
-
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                      <div className="ai-field-block">
-                        <label className="ai-field-label">{t("settings.cogniTokenLimitLabel")}</label>
-                        <select
-                          className="ai-field-input"
-                          value={settings.cogniStackTokenLimit || 8192}
-                          onChange={(e) => onChange({ cogniStackTokenLimit: Number(e.target.value) })}
-                        >
-                          <option value={4096}>{t("settings.cogniToken4096")}</option>
-                          <option value={8192}>{t("settings.cogniToken8192")}</option>
-                          <option value={16384}>{t("settings.cogniToken16384")}</option>
-                          <option value={32768}>{t("settings.cogniToken32768")}</option>
-                          <option value={65536}>{t("settings.cogniToken65536")}</option>
-                        </select>
-                      </div>
-
-                      <div className="ai-field-block">
-                        <label className="ai-field-label">{t("settings.cogniCharsPerTokenLabel")}</label>
-                        <select
-                          className="ai-field-input"
-                          value={settings.cogniStackCharsPerToken || 2}
-                          onChange={(e) => onChange({ cogniStackCharsPerToken: Number(e.target.value) })}
-                        >
-                          <option value={1}>{t("settings.cogniCpt1")}</option>
-                          <option value={2}>{t("settings.cogniCpt2")}</option>
-                          <option value={3}>{t("settings.cogniCpt3")}</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="settings-ollama-test-row" style={{ marginTop: 4 }}>
-                      <button
-                        type="button"
-                        className="btn secondary"
-                        disabled={testingCogni}
-                        onClick={() => void handleTestCogni()}
-                      >
-                        {testingCogni ? t("settings.cogniTesting") : t("settings.cogniTest")}
-                      </button>
-                      {cogniStatus?.tested && (
-                        <span className={cogniStatus.ok ? "ollama-status-ok" : "ollama-status-err"}>
-                          {cogniStatus.ok
-                            ? `${t("settings.cogniOnline", { version: cogniStatus.version || "1.4.0" })}${cogniStatus.zone ? ` [${cogniStatus.zone}]` : ""}`
-                            : t("settings.cogniOffline", {
-                                error: cogniStatus.error || t("settings.cogniNoService"),
-                              })}
-                        </span>
-                      )}
                     </div>
                   </div>
                 )}

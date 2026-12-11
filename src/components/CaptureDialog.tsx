@@ -3,6 +3,7 @@ import { t } from "../lib/i18n";
 import { useLocale } from "../hooks/useLocale";
 import { Modal } from "./ui/Modal";
 import { Button } from "./ui/Button";
+import { IconClose } from "./ui/icons";
 
 interface Props {
   open: boolean;
@@ -77,7 +78,7 @@ export function CaptureDialog({ open, onClose, onSave }: Props) {
       <div className="modal-head">
         <h2 id={titleId}>{t("capture.title")}</h2>
         <button type="button" className="settings-close" onClick={onClose} aria-label={t("common.close")}>
-          ×
+          <IconClose size={14} />
         </button>
       </div>
       <textarea

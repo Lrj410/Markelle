@@ -1,23 +1,9 @@
 /**
- * AI Context & Memory Dual-Engine System.
- * Bridges Built-in sliding-window engine and CogniStack Context & Memory Fusion Engine.
+ * AI context assembly: built-in sliding-window memory for chat turns.
  */
 
 import type { ReaderSettings } from "./types";
-import { type ChatMessage, smartSliceMarkdown, ollamaGenerate } from "./ollama";
-import { t } from "./i18n";
-import {
-  cogniStackPrepare,
-  type CogniStackDialogueItem,
-  type CogniStackPrepareResult,
-  type CogniStackPrefixStability,
-  type CogniStackLoreEntry,
-  type CogniStackVectorHit,
-  type SummaryBlock,
-  buildCogniStackSummarizePrompt,
-  parseStructuredCogniStackSummary,
-  formatCogniStackTranscript,
-} from "./cognistack";
+import { type ChatMessage, smartSliceMarkdown } from "./ollama";
 
 /** Structured marker for a stored AI turn that must not be reused as context. */
 export type HistoryTurnFlag = "aborted" | "errored";
@@ -36,97 +22,17 @@ export interface PrepareContextParams {
   selectedText?: string;
   /** When false, do not re-attach doc/selection (caller already embedded source). Default true. */
   attachDocContext?: boolean;
-  /** Session/notebook cache scope to isolate KV cache and memory state per conversation. */
+  /** Session/notebook cache scope (reserved for future isolation). */
   cacheScope?: string;
   signal?: AbortSignal;
 }
 
 export interface PreparedContextResult {
-  engineUsed: "builtin" | "cognistack";
+  engineUsed: "builtin";
   messages: ChatMessage[];
-  shouldSummarize?: boolean;
-  budgetNotice?: string;
-  cogniStackResult?: CogniStackPrepareResult;
   warningNotice?: string;
   error?: string;
-  promptTokens?: number;
-  prefixStability?: CogniStackPrefixStability;
 }
-
-export interface CogniStackSessionState {
-  summaryBlocks: SummaryBlock[];
-  summarizedCount: number;
-  summarizedThroughMessageId: string | null;
-}
-
-const COGNI_STATE_KEY = "markelle:cognistack:state";
-
-function resolveCogniStorageKey(cacheScope?: string): string {
-  return cacheScope ? `${COGNI_STATE_KEY}:${cacheScope}` : COGNI_STATE_KEY;
-}
-
-const memoryFallbackMap = new Map<string, CogniStackSessionState>();
-
-export function getCogniStackSessionState(cacheScope?: string): CogniStackSessionState {
-  const key = resolveCogniStorageKey(cacheScope);
-  try {
-    if (typeof localStorage !== "undefined") {
-      const raw = localStorage.getItem(key);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<CogniStackSessionState>;
-        return {
-          summaryBlocks: Array.isArray(parsed.summaryBlocks) ? parsed.summaryBlocks : [],
-          summarizedCount: Number(parsed.summarizedCount) || 0,
-          summarizedThroughMessageId: parsed.summarizedThroughMessageId || null,
-        };
-      }
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  const fallback = memoryFallbackMap.get(key) || {
-    summaryBlocks: [],
-    summarizedCount: 0,
-    summarizedThroughMessageId: null,
-  };
-  return { ...fallback, summaryBlocks: [...fallback.summaryBlocks] };
-}
-
-export function saveCogniStackSessionState(
-  state: CogniStackSessionState,
-  cacheScope?: string,
-): void {
-  const key = resolveCogniStorageKey(cacheScope);
-  memoryFallbackMap.set(key, {
-    summaryBlocks: [...state.summaryBlocks],
-    summarizedCount: state.summarizedCount,
-    summarizedThroughMessageId: state.summarizedThroughMessageId,
-  });
-  try {
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(key, JSON.stringify(state));
-    }
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-export function clearCogniStackSessionState(cacheScope?: string): void {
-  const key = resolveCogniStorageKey(cacheScope);
-  memoryFallbackMap.delete(key);
-  try {
-    if (typeof localStorage !== "undefined") {
-      localStorage.removeItem(key);
-      if (!cacheScope) {
-        localStorage.removeItem(COGNI_STATE_KEY);
-      }
-    }
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-let isSummarizing = false;
 
 /** Drop empty / aborted / error-placeholder turns so they do not poison context. */
 export function isUsableHistoryTurn(
@@ -193,91 +99,6 @@ export function resolveEffectiveSystemPrompt(customSystemPrompt?: string): strin
 }
 
 /**
- * Executes host-owned background summarization when CogniStack signals shouldSummarize.
- * Synthesizes long-term memory blocks using the local LLM and advances the watermark.
- */
-export async function runCogniStackBackgroundSummarize(params: {
-  settings: ReaderSettings;
-  toSummarize: CogniStackDialogueItem[];
-  nextSummarizedThroughMessageId: string | null;
-  nextSummarizedCount: number;
-  toSummarizePairCount?: number;
-  cacheScope?: string;
-  onStatus?: (msg: string) => void;
-}): Promise<boolean> {
-  const {
-    settings,
-    toSummarize,
-    nextSummarizedThroughMessageId,
-    nextSummarizedCount,
-    toSummarizePairCount,
-    cacheScope,
-    onStatus,
-  } = params;
-  if (!toSummarize || toSummarize.length === 0) return false;
-  if (isSummarizing) return false;
-
-  isSummarizing = true;
-  try {
-    const currentState = getCogniStackSessionState(cacheScope);
-    const priorJoined = currentState.summaryBlocks.map((b) => b.text).join("\n\n");
-    const transcript = formatCogniStackTranscript(toSummarize);
-    const userPrompt = buildCogniStackSummarizePrompt({
-      priorJoined,
-      transcript,
-      maxCharsHint: 800,
-    });
-
-    onStatus?.(t("ailib.summarizing"));
-
-    const llmOut = await ollamaGenerate({
-      settings,
-      systemPrompt:
-        "将对话压缩为简洁中文长期记忆文档。必须严格遵守五段式固定栏目标题，不可输出解释。",
-      prompt: userPrompt,
-      temperature: 0.2,
-      timeoutMs: 120_000,
-    });
-
-    const parsedText = parseStructuredCogniStackSummary(llmOut);
-    const throughId =
-      nextSummarizedThroughMessageId ||
-      toSummarize[toSummarize.length - 1]?.id ||
-      `m-${Date.now()}`;
-
-    const newBlock: SummaryBlock = {
-      id: `b-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-      text: parsedText,
-      throughMessageId: throughId,
-      pairCount: toSummarizePairCount || Math.ceil(toSummarize.length / 2),
-      kind: "full",
-      importance: 80,
-      timestamp: Date.now(),
-    };
-
-    // CogniStack contract: fused memory replaces prior summary as one living block
-    saveCogniStackSessionState(
-      {
-        summaryBlocks: [newBlock],
-        summarizedCount: nextSummarizedCount,
-        summarizedThroughMessageId: throughId,
-      },
-      cacheScope,
-    );
-
-    onStatus?.(t("ailib.memoryUpdated", { watermark: throughId }));
-    return true;
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.warn("CogniStack background summarize skipped:", msg);
-    onStatus?.(t("ailib.memorySkipped", { error: msg.slice(0, 120) }));
-    return false;
-  } finally {
-    isSummarizing = false;
-  }
-}
-
-/**
  * Built-in context assembly with smart sliding window and Markdown integrity protection.
  */
 export function assembleBuiltinContext(
@@ -336,9 +157,7 @@ export function assembleBuiltinContext(
   return result;
 }
 
-/**
- * Unified Context Dispatcher: Dispatches to CogniStack if selected, or Built-in engine.
- */
+/** Assemble chat messages for the active AI session (built-in sliding window). */
 export async function prepareConversationContext(
   params: PrepareContextParams,
 ): Promise<PreparedContextResult> {
@@ -348,8 +167,6 @@ export async function prepareConversationContext(
     currentPrompt,
     activeDocContent,
     selectedText,
-    cacheScope,
-    signal,
   } = params;
   const attachDoc = params.attachDocContext !== false;
 
@@ -357,129 +174,6 @@ export async function prepareConversationContext(
     ? selectedText?.trim() || activeDocContent?.trim() || ""
     : "";
   const docContext = rawDoc ? sanitizeDocContextForPrompt(rawDoc) : "";
-
-  if (settings.aiEngineMode === "cognistack") {
-    let msgCounter = 1;
-    const rawDialogue: CogniStackDialogueItem[] = dialogueHistory
-      .filter((m) => m.role !== "system" && isUsableHistoryTurn(m.content, m.role, m.turn))
-      .map((m) => ({
-        id: m.id || `m${msgCounter++}`,
-        role: m.role,
-        content: m.content,
-      }));
-
-    const safeDoc = attachDoc && docContext ? smartSliceMarkdown(docContext, 6000) : "";
-
-    // In CogniStack, passing document context as vectorHits + loreEntries allows
-    // CogniStack's priority-based soft-trimming to treat the document as an independent
-    // section (SECTION_PRIORITY.lore / vectorMemory) rather than bloating the user's prompt turn.
-    const vectorHits: CogniStackVectorHit[] = safeDoc
-      ? [{ name: "当前笔记资料", content: safeDoc }]
-      : [];
-    const loreEntries: CogniStackLoreEntry[] = safeDoc
-      ? [
-          {
-            id: "active-doc",
-            name: "当前笔记资料",
-            keys: ["笔记", "资料"],
-            content: safeDoc,
-            constant: true,
-            enabled: true,
-            insertionOrder: 0,
-          },
-        ]
-      : [];
-
-    rawDialogue.push({
-      id: params.currentPromptId || `m${msgCounter++}`,
-      role: "user" as const,
-      content: currentPrompt,
-    });
-
-    try {
-      const memoryState = getCogniStackSessionState(cacheScope);
-      const cogniRes = await cogniStackPrepare({
-        url: settings.cogniStackUrl,
-        apiKey: settings.cogniStackApiKey,
-        allowLan: settings.ollamaAllowLan,
-        profile: {
-          name: settings.ollamaModel ? `Markelle (${settings.ollamaModel})` : "Markelle AI",
-          description: "本地优先 Markdown 知识库助手",
-        },
-        dialogue: rawDialogue,
-        loreEntries: loreEntries.length > 0 ? loreEntries : undefined,
-        vectorHits: vectorHits.length > 0 ? vectorHits : undefined,
-        summaryBlocks: memoryState.summaryBlocks,
-        summarizedCount: memoryState.summarizedCount,
-        summarizedThroughMessageId: memoryState.summarizedThroughMessageId,
-        pairBatchSize: 2,
-        systemRules: resolveEffectiveSystemPrompt(settings.aiSystemPrompt),
-        cacheScope,
-        contextTokenLimit: settings.cogniStackTokenLimit || 8192,
-        completionReserveTokens: 1024,
-        charsPerToken: settings.cogniStackCharsPerToken || 2,
-        signal,
-      });
-
-      if (cogniRes.ok && cogniRes.messages.length > 0) {
-        const warningNotice =
-          cogniRes.emergencyDroppedCount && cogniRes.emergencyDroppedCount > 0
-            ? t("ailib.emergencyDropped", { count: cogniRes.emergencyDroppedCount })
-            : undefined;
-
-        const budgetNotice = cogniRes.budget
-          ? typeof cogniRes.promptTokens === "number"
-            ? t("ailib.budgetWithTokens", {
-                tokens: cogniRes.promptTokens,
-                limit: cogniRes.budget.contextLimit || settings.cogniStackTokenLimit || 8192,
-              })
-            : t("ailib.budgetReady")
-          : undefined;
-
-        return {
-          engineUsed: "cognistack",
-          messages: cogniRes.messages,
-          shouldSummarize: cogniRes.shouldSummarize,
-          cogniStackResult: cogniRes,
-          warningNotice,
-          budgetNotice,
-          promptTokens: cogniRes.promptTokens,
-          prefixStability: cogniRes.prefixStability,
-        };
-      }
-
-      const fallbackMsgs = assembleBuiltinContext(
-        settings.aiSystemPrompt,
-        dialogueHistory,
-        currentPrompt,
-        docContext,
-        8,
-        attachDoc,
-      );
-      return {
-        engineUsed: "builtin",
-        messages: fallbackMsgs,
-        error: t("ailib.fallbackError", {
-          error: cogniRes.error || t("ailib.noResponse"),
-        }),
-      };
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      const fallbackMsgs = assembleBuiltinContext(
-        settings.aiSystemPrompt,
-        dialogueHistory,
-        currentPrompt,
-        docContext,
-        8,
-        attachDoc,
-      );
-      return {
-        engineUsed: "builtin",
-        messages: fallbackMsgs,
-        error: t("ailib.gatewayError", { error: msg }),
-      };
-    }
-  }
 
   const builtinMsgs = assembleBuiltinContext(
     settings.aiSystemPrompt,

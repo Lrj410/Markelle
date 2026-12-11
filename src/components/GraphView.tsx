@@ -13,6 +13,7 @@ import {
 import { select } from "d3-selection";
 import { drag } from "d3-drag";
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
+import { IconClose } from "./ui/icons";
 import {
   buildVaultGraph,
   folderOfNode,
@@ -1283,7 +1284,7 @@ function GraphViewInner({
                 aria-label={t("graph.closeSelection")}
                 title={t("graph.closeSelection")}
               >
-                ✕
+                <IconClose size={13} />
               </button>
             </div>
             <div className="graph-card-meta">

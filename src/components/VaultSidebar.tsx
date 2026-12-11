@@ -28,6 +28,7 @@ import { formatAppError } from "../lib/errors";
 import { t } from "../lib/i18n";
 import { useLocale } from "../hooks/useLocale";
 import { useModalFocusTrap } from "../hooks/useModalFocusTrap";
+import { IconChevronDown, IconChevronRight } from "./ui/icons";
 
 interface Props {
   vault: VaultInfo;
@@ -148,7 +149,9 @@ const VaultRowView = memo(function VaultRowView({
           }
         }}
       >
-        <span className="vault-caret">{expanded ? "▾" : "▸"}</span>
+        <span className="vault-caret">
+          {expanded ? <IconChevronDown size={12} /> : <IconChevronRight size={12} />}
+        </span>
         <span className="vault-label">{node.name}</span>
       </button>
     );

@@ -3,6 +3,7 @@ import { emptyCanvas, newCard, parseCanvas, type CanvasDoc } from "../lib/canvas
 import { t } from "../lib/i18n";
 import { useLocale } from "../hooks/useLocale";
 import { useModalFocusTrap } from "../hooks/useModalFocusTrap";
+import { IconTrash } from "./ui/icons";
 
 interface Props {
   open: boolean;
@@ -140,7 +141,7 @@ export function CanvasBoard({ open, initialJson, onClose, onSave }: Props) {
                   }))
                 }
               >
-                ×
+                <IconTrash size={13} />
               </button>
               <textarea
                 className="canvas-card-text"

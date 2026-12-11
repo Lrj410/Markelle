@@ -24,6 +24,7 @@ import {
 } from "../lib/dock";
 import { t } from "../lib/i18n";
 import { useLocale } from "../hooks/useLocale";
+import { IconChevronDown, IconChevronLeft, IconChevronRight } from "./ui/icons";
 
 interface Props {
   layout: DockLayout;
@@ -249,17 +250,11 @@ function DockWorkspaceInner({ layout, onChange, renderPanel, children }: Props) 
             }}
           >
             {side === "left" ? (
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M10 3.5 5.5 8l4.5 4.5" />
-              </svg>
+              <IconChevronLeft size={13} />
             ) : side === "right" ? (
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M6 3.5 10.5 8 6 12.5" />
-              </svg>
+              <IconChevronRight size={13} />
             ) : (
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M3.5 6 8 10.5 12.5 6" />
-              </svg>
+              <IconChevronDown size={13} />
             )}
           </button>
         </div>

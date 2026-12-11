@@ -605,8 +605,10 @@
 }
 
 @media (max-width: 1280px) {
-  /* Keep window controls reachable: drop secondary header chrome first. */
-  .unified-seg-layout,
+  /* Keep window controls reachable: drop secondary header chrome first.
+     The extra class keeps this above `.unified-seg`'s later `display: flex`
+     (a media query adds no specificity, so a bare class would lose). */
+  .unified-seg.unified-seg-layout,
   .unified-immersive-btn .unified-text-btn-label,
   .unified-text-btn .unified-text-btn-label {
     display: none;

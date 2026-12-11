@@ -619,6 +619,38 @@ fn try_existing_file(state: &AppState, path: &Path) -> Option<PathBuf> {
     }
 }
 
+/// Media referenced by an opened note may live in a subfolder of the note's
+/// directory (`images/shot.png`). A standalone-file grant covers only the note
+/// directory non-recursively, so grant exactly this referenced media file
+/// before the `mklasset` handler can serve it. Requires the note directory
+/// itself to be authorized, and never widens access beyond the referenced file.
+fn try_media_under_note_dir(state: &AppState, note_dir: &Path, cand: &Path) -> Option<PathBuf> {
+    if note_dir.as_os_str().is_empty() || is_symlink(cand) {
+        return None;
+    }
+    let candidate = resolve_for_acl(cand).ok()?;
+    let name = candidate.file_name()?.to_str()?;
+    if !is_media_file_name(name) {
+        return None;
+    }
+    match fs::metadata(&candidate) {
+        Ok(m) if m.is_file() => {}
+        _ => return None,
+    }
+    let note_dir = resolve_for_acl(note_dir).ok()?;
+    if !is_under(&candidate, &note_dir) {
+        return None;
+    }
+    // Without this gate a relative target from an unauthorized base could probe
+    // arbitrary media paths on disk.
+    ensure_allowed(state, &note_dir).ok()?;
+    let mut access = state.access.lock().ok()?;
+    access.allow_media_file(&candidate).ok()?;
+    // Return the caller's path (not `canonicalize`'s verbatim `\\?\` form) so
+    // the frontend builds the same `mklasset` URL shape as every other media.
+    Some(cand.to_path_buf())
+}
+
 fn walk_find_media_by_name(
     state: &AppState,
     dir: &Path,
@@ -626,6 +658,7 @@ fn walk_find_media_by_name(
     depth: usize,
     scanned: &mut usize,
     hits: &mut Vec<PathBuf>,
+    note_dir: &Path,
 ) {
     if depth > MEDIA_WALK_MAX_DEPTH || *scanned >= MEDIA_WALK_MAX_FILES || hits.len() >= 2 {
         return;
@@ -662,7 +695,7 @@ fn walk_find_media_by_name(
                 "node_modules" | ".git" | ".trash" | ".obsidian" | "target" | "dist"
             );
             if !skip {
-                walk_find_media_by_name(state, &path, want_name, depth + 1, scanned, hits);
+                walk_find_media_by_name(state, &path, want_name, depth + 1, scanned, hits, note_dir);
             }
             continue;
         }
@@ -673,7 +706,10 @@ fn walk_find_media_by_name(
         if !is_media_file_name(&name) {
             continue;
         }
-        if name.eq_ignore_ascii_case(want_name) && ensure_allowed(state, &path).is_ok() {
+        if name.eq_ignore_ascii_case(want_name)
+            && (ensure_allowed(state, &path).is_ok()
+                || try_media_under_note_dir(state, note_dir, &path).is_some())
+        {
             hits.push(path);
         }
     }
@@ -865,7 +901,11 @@ fn resolve_vault_media_blocking(
                 }
             }
         }
-        if let Some(hit) = try_existing_file(state, cand) {
+        // `try_media_under_note_dir` covers media in child folders of a note
+        // opened outside a vault (`images/shot.png`), granting that exact file.
+        if let Some(hit) =
+            try_existing_file(state, cand).or_else(|| try_media_under_note_dir(state, &base, cand))
+        {
             if let Some(ref gr) = guard_root {
                 if let Ok(resolved) = resolve_for_acl(&hit) {
                     if is_under(&resolved, gr) || resolved == *gr {
@@ -884,7 +924,7 @@ fn resolve_vault_media_blocking(
     let search_root = if !root_path.as_os_str().is_empty() {
         root_path
     } else {
-        base
+        base.clone()
     };
     if search_root.as_os_str().is_empty() {
         return Err("未找到媒体文件".into());
@@ -892,7 +932,15 @@ fn resolve_vault_media_blocking(
     ensure_allowed(state, &search_root)?;
     let mut hits = Vec::new();
     let mut scanned = 0usize;
-    walk_find_media_by_name(state, &search_root, &name, 0, &mut scanned, &mut hits);
+    walk_find_media_by_name(
+        state,
+        &search_root,
+        &name,
+        0,
+        &mut scanned,
+        &mut hits,
+        &base,
+    );
     if hits.len() == 1 {
         return Ok(hits[0].to_string_lossy().replace('\\', "/"));
     }
@@ -935,6 +983,51 @@ mod tests {
         let p = resolve_under_vault(root, "").unwrap();
         let root_r = resolve_for_acl(root).unwrap();
         assert_eq!(p, root_r);
+    }
+
+    #[test]
+    fn standalone_note_resolves_media_in_child_folder() {
+        // The reported bug: note opened outside a vault, screenshot at
+        // `images/shot.png` rendered as a broken image because the note's
+        // directory grant is non-recursive.
+        let base = std::env::temp_dir().join(format!("mkl-media-resolve-{}", std::process::id()));
+        let images = base.join("images");
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&images).unwrap();
+        let shot = images.join("shot.png");
+        fs::write(&shot, b"png").unwrap();
+        let note = base.join("note.md");
+        fs::write(&note, b"# note").unwrap();
+
+        let state = AppState::default();
+        {
+            let mut access = state.access.lock().unwrap();
+            access.allow_file(&note).unwrap();
+        }
+        assert!(ensure_allowed(&state, &shot).is_err());
+
+        let resolved = resolve_vault_media_blocking(
+            &state,
+            String::new(),
+            base.to_string_lossy().to_string(),
+            "images/shot.png".to_string(),
+            None,
+        )
+        .unwrap();
+
+        let resolved_path = PathBuf::from(&resolved);
+        assert_eq!(
+            resolved_path.canonicalize().unwrap(),
+            shot.canonicalize().unwrap()
+        );
+        // The referenced media file is now servable via `mklasset`.
+        assert!(ensure_allowed(&state, &shot).is_ok());
+        // Unreferenced siblings in the same child folder stay denied.
+        let sibling = images.join("other.png");
+        fs::write(&sibling, b"png").unwrap();
+        assert!(ensure_allowed(&state, &sibling).is_err());
+
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

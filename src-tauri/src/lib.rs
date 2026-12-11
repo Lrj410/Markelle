@@ -174,6 +174,10 @@ fn deny_asset() -> tauri::http::Response<Vec<u8>> {
     tauri::http::Response::builder()
         .status(403)
         .header("Content-Type", "text/plain; charset=utf-8")
+        // Never let the WebView memoize a denial: the ACL can gain this media
+        // file moments later (standalone-note media resolution), and a cached
+        // broken image would keep the fixed URL from being retried.
+        .header("Cache-Control", "no-store")
         .body(b"forbidden".to_vec())
         .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
 }

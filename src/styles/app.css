@@ -4259,6 +4259,7 @@ html[data-theme="dark"] .main-pane[data-mode="split"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--line);
   background: var(--paper-elevated);
@@ -4270,6 +4271,8 @@ html[data-theme="dark"] .main-pane[data-mode="split"] {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
 }
 
 .ai-status-pill {
@@ -4281,9 +4284,30 @@ html[data-theme="dark"] .main-pane[data-mode="split"] {
   font-size: var(--text-xs);
   font-weight: 550;
   max-width: 190px;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The memory pill carries short fixed copy — never squeeze it away. */
+.ai-memory-pill {
+  flex-shrink: 0;
+}
+
+/* Ellipsis has to live on the flex children; the pill itself only clips. */
+.ai-status-name {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.ai-status-model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: normal;
+  opacity: 0.85;
 }
 
 .ai-status-dot {
@@ -4322,15 +4346,11 @@ html[data-theme="dark"] .main-pane[data-mode="split"] {
   background: var(--ink-soft);
 }
 
-.ai-status-model {
-  font-weight: normal;
-  opacity: 0.85;
-}
-
 .ai-panel-header-actions {
   display: flex;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
 }
 
 .ai-icon-btn {

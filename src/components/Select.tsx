@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
+import { IconChevronDown } from "./ui/icons";
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -178,7 +179,7 @@ export function Select<T extends string>({
       >
         <span className="ui-select-value">{selected?.label ?? ""}</span>
         <span className="ui-select-caret" aria-hidden>
-          ▾
+          <IconChevronDown size={12} />
         </span>
       </button>
       {open &&

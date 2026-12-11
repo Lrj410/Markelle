@@ -191,6 +191,22 @@ impl AccessSet {
         Ok(())
     }
 
+    /// Grant read access to exactly one media file that an authorized note
+    /// references (e.g. `images/shot.png` under a note opened standalone).
+    ///
+    /// [`allow_file`] only covers the note's own directory non-recursively, so
+    /// media in child folders of a standalone note used to be denied by the
+    /// `mklasset` handler. This grant is deliberately narrower than
+    /// [`allow_file`]: it never widens access to the file's parent directory.
+    pub fn allow_media_file(&mut self, path: &Path) -> Result<(), String> {
+        let path = resolve_for_acl(path)?;
+        if path.components().any(|c| matches!(c, Component::ParentDir)) {
+            return Err("拒绝包含 .. 的路径".into());
+        }
+        self.files.insert(path);
+        Ok(())
+    }
+
     /// The granted ancestor that authorizes `path` (vault root, explicit dir, or
     /// same-directory grant), if any.
     ///
@@ -624,6 +640,29 @@ mod tests {
         // Unrelated files in the same folder are not exposed.
         assert!(!set.is_allowed(Path::new("C:/notes/secrets.txt")));
         assert!(!set.is_allowed(Path::new("C:/notes/keys.pem")));
+    }
+
+    #[test]
+    fn media_grant_is_exact_file_only() {
+        // A standalone note may reference media in a child folder
+        // (`images/shot.png`); granting that file must not open the folder.
+        let base = std::env::temp_dir().join(format!("mkl-media-grant-{}", std::process::id()));
+        let images = base.join("images");
+        std::fs::create_dir_all(&images).unwrap();
+        let shot = images.join("shot.png");
+        std::fs::write(&shot, b"png").unwrap();
+
+        let mut set = AccessSet::default();
+        set.allow_file(&base.join("note.md")).unwrap();
+        assert!(!set.is_allowed(&shot), "nested media starts unauthorized");
+
+        set.allow_media_file(&shot).unwrap();
+        assert!(set.is_allowed(&shot));
+        // Exact-file only: neither the folder nor its siblings become readable.
+        assert!(!set.is_allowed(&images));
+        assert!(!set.is_allowed(&images.join("other.png")));
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

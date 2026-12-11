@@ -1,6 +1,6 @@
 /**
- * Local & LAN AI Engine Client (supports llama.cpp, LM Studio, Ollama, vLLM).
- * Provides true SSE/NDJSON streaming, multi-turn conversation, smart context slicing, and LAN support.
+ * OpenAI-compatible AI client (llama.cpp / Ollama / LM Studio / cloud APIs).
+ * SSE/NDJSON streaming, multi-turn chat, smart Markdown slicing, local/LAN/remote URL policy.
  */
 
 import type { ReaderSettings } from "./types";
@@ -31,7 +31,29 @@ const LAN_HOST = new RegExp(
   "i",
 );
 
-export function assertAllowedUrl(baseUrl: string, allowLan = false): string {
+export type UrlAllowOptions = {
+  allowLan?: boolean;
+  /** Permit public / non-RFC1918 hosts (cloud OpenAI-compatible APIs). */
+  allowRemote?: boolean;
+};
+
+function normalizeAllowOpts(
+  allowLanOrOpts: boolean | UrlAllowOptions = false,
+): Required<UrlAllowOptions> {
+  if (typeof allowLanOrOpts === "boolean") {
+    return { allowLan: allowLanOrOpts, allowRemote: false };
+  }
+  return {
+    allowLan: allowLanOrOpts.allowLan === true,
+    allowRemote: allowLanOrOpts.allowRemote === true,
+  };
+}
+
+export function assertAllowedUrl(
+  baseUrl: string,
+  allowLanOrOpts: boolean | UrlAllowOptions = false,
+): string {
+  const { allowLan, allowRemote } = normalizeAllowOpts(allowLanOrOpts);
   const trimmed = baseUrl.trim().replace(/\/$/, "");
   let hostname = "";
   let protocol = "";
@@ -49,6 +71,10 @@ export function assertAllowedUrl(baseUrl: string, allowLan = false): string {
     );
   }
 
+  if (!hostname) {
+    throw new Error(t("ailib.badUrl", { url: baseUrl }));
+  }
+
   // Strip brackets from IPv6 host if present
   const cleanHost = hostname.replace(/^\[|\]$/g, "");
 
@@ -57,6 +83,12 @@ export function assertAllowedUrl(baseUrl: string, allowLan = false): string {
   }
 
   if (allowLan && (LAN_HOST.test(cleanHost) || LAN_HOST.test(hostname))) {
+    return trimmed;
+  }
+
+  if (allowRemote) {
+    // Cloud / custom gateways: any http(s) host with a real hostname.
+    // Prefer https for remote; still allow http for self-hosted reverse proxies.
     return trimmed;
   }
 
@@ -70,10 +102,10 @@ export function assertAllowedUrl(baseUrl: string, allowLan = false): string {
 /** Persist-safe URL check used by settings loader (never throws). */
 export function tryNormalizeAllowedUrl(
   baseUrl: string,
-  allowLan = false,
+  allowLanOrOpts: boolean | UrlAllowOptions = false,
 ): string | null {
   try {
-    return assertAllowedUrl(baseUrl, allowLan);
+    return assertAllowedUrl(baseUrl, allowLanOrOpts);
   } catch {
     return null;
   }
@@ -90,6 +122,7 @@ export interface OllamaGenerateOptions {
   model?: string;
   apiKey?: string;
   allowLan?: boolean;
+  allowRemote?: boolean;
   prompt?: string;
   messages?: ChatMessage[];
   systemPrompt?: string;
@@ -261,6 +294,7 @@ export async function ollamaGenerate(
   let model: string;
   let apiKey = "";
   let allowLan = false;
+  let allowRemote = false;
   let prompt = "";
   let messages: ChatMessage[] = [];
   let systemPrompt: string | undefined;
@@ -274,6 +308,7 @@ export async function ollamaGenerate(
     model = arg1.model || arg1.settings?.ollamaModel || "llama3.2";
     apiKey = arg1.apiKey || arg1.settings?.ollamaApiKey || "";
     allowLan = arg1.allowLan ?? arg1.settings?.ollamaAllowLan ?? false;
+    allowRemote = arg1.allowRemote ?? arg1.settings?.ollamaAllowRemote ?? false;
     prompt = arg1.prompt || "";
     messages = arg1.messages ? [...arg1.messages] : [];
     systemPrompt = arg1.systemPrompt || arg1.settings?.aiSystemPrompt;
@@ -288,7 +323,7 @@ export async function ollamaGenerate(
     signal = arg4;
   }
 
-  const base = assertAllowedUrl(baseUrl, allowLan);
+  const base = assertAllowedUrl(baseUrl, { allowLan, allowRemote });
   const cleanModel = model.trim() || "default";
   const { signal: mergedSignal, cleanup } = mergeAbortSignals(signal, timeoutMs);
 
@@ -538,7 +573,7 @@ export function extractTagsPrompt(source: string, maxChars = 8000): string {
 export async function ollamaCheckConnection(
   baseUrl: string,
   apiKey = "",
-  allowLan = false,
+  allowLanOrOpts: boolean | UrlAllowOptions = false,
 ): Promise<{
   ok: boolean;
   models: string[];
@@ -546,7 +581,7 @@ export async function ollamaCheckConnection(
   error?: string;
 }> {
   try {
-    const base = assertAllowedUrl(baseUrl, allowLan);
+    const base = assertAllowedUrl(baseUrl, allowLanOrOpts);
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 3500);
 

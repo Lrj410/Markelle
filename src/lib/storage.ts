@@ -22,7 +22,6 @@ const MAX_RECENT = 20;
 
 type SecretsBlob = {
   ollamaApiKey?: string;
-  cogniStackApiKey?: string;
 };
 
 async function loadSecretsBlob(): Promise<SecretsBlob> {
@@ -36,7 +35,6 @@ async function loadSecretsBlob(): Promise<SecretsBlob> {
 async function saveSecretsBlob(blob: SecretsBlob): Promise<void> {
   await secretsStore.set(SECRETS_KEY, {
     ollamaApiKey: blob.ollamaApiKey ?? "",
-    cogniStackApiKey: blob.cogniStackApiKey ?? "",
   });
   await secretsStore.save();
 }
@@ -148,10 +146,6 @@ export async function loadSettings(): Promise<ReaderSettings> {
     (typeof secrets.ollamaApiKey === "string" && secrets.ollamaApiKey) ||
     (typeof saved?.ollamaApiKey === "string" ? saved.ollamaApiKey : "") ||
     DEFAULT_SETTINGS.ollamaApiKey;
-  const migratedCogniKey =
-    (typeof secrets.cogniStackApiKey === "string" && secrets.cogniStackApiKey) ||
-    (typeof saved?.cogniStackApiKey === "string" ? saved.cogniStackApiKey : "") ||
-    DEFAULT_SETTINGS.cogniStackApiKey;
 
   const merged: ReaderSettings = {
     ...DEFAULT_SETTINGS,
@@ -196,6 +190,9 @@ export async function loadSettings(): Promise<ReaderSettings> {
         ? saved.attachmentFolder.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "")
         : DEFAULT_SETTINGS.attachmentFolder,
     graphKeepOpen: asBool(saved?.graphKeepOpen, DEFAULT_SETTINGS.graphKeepOpen),
+    // A non-boolean truthy value (older builds stored the click event here)
+    // must never boot the app into immersive mode.
+    immersive: asBool(saved?.immersive, DEFAULT_SETTINGS.immersive),
     graphLocalHops:
       saved?.graphLocalHops === 3 ? 3 : saved?.graphLocalHops === 2 ? 2 : 1,
     vimMode: asBool(saved?.vimMode, DEFAULT_SETTINGS.vimMode),
@@ -212,42 +209,23 @@ export async function loadSettings(): Promise<ReaderSettings> {
     captureTarget: saved?.captureTarget === "inbox" ? "inbox" : "daily",
     ollamaEnabled: asBool(saved?.ollamaEnabled, DEFAULT_SETTINGS.ollamaEnabled),
     ollamaAllowLan: asBool(saved?.ollamaAllowLan, DEFAULT_SETTINGS.ollamaAllowLan),
+    ollamaAllowRemote: asBool(saved?.ollamaAllowRemote, DEFAULT_SETTINGS.ollamaAllowRemote),
     ollamaApiKey: migratedOllamaKey,
     ollamaBaseUrl: (() => {
       const allowLan = asBool(saved?.ollamaAllowLan, DEFAULT_SETTINGS.ollamaAllowLan);
+      const allowRemote = asBool(saved?.ollamaAllowRemote, DEFAULT_SETTINGS.ollamaAllowRemote);
       if (typeof saved?.ollamaBaseUrl !== "string" || !saved.ollamaBaseUrl.trim()) {
         return DEFAULT_SETTINGS.ollamaBaseUrl;
       }
       return (
-        tryNormalizeAllowedUrl(saved.ollamaBaseUrl, allowLan) || DEFAULT_SETTINGS.ollamaBaseUrl
+        tryNormalizeAllowedUrl(saved.ollamaBaseUrl, { allowLan, allowRemote }) ||
+        DEFAULT_SETTINGS.ollamaBaseUrl
       );
     })(),
     ollamaModel:
       typeof saved?.ollamaModel === "string" && saved.ollamaModel.trim()
         ? saved.ollamaModel.trim()
         : DEFAULT_SETTINGS.ollamaModel,
-    aiEngineMode: saved?.aiEngineMode === "cognistack" ? "cognistack" : "builtin",
-    cogniStackUrl: (() => {
-      const allowLan = asBool(saved?.ollamaAllowLan, DEFAULT_SETTINGS.ollamaAllowLan);
-      if (typeof saved?.cogniStackUrl !== "string" || !saved.cogniStackUrl.trim()) {
-        return DEFAULT_SETTINGS.cogniStackUrl;
-      }
-      return (
-        tryNormalizeAllowedUrl(saved.cogniStackUrl, allowLan) || DEFAULT_SETTINGS.cogniStackUrl
-      );
-    })(),
-    cogniStackApiKey: migratedCogniKey,
-    cogniStackTokenLimit:
-      typeof saved?.cogniStackTokenLimit === "number" &&
-      [4096, 8192, 16384, 32768, 65536].includes(saved.cogniStackTokenLimit)
-        ? saved.cogniStackTokenLimit
-        : DEFAULT_SETTINGS.cogniStackTokenLimit,
-    cogniStackCharsPerToken:
-      saved?.cogniStackCharsPerToken === 1 ||
-      saved?.cogniStackCharsPerToken === 2 ||
-      saved?.cogniStackCharsPerToken === 3
-        ? saved.cogniStackCharsPerToken
-        : DEFAULT_SETTINGS.cogniStackCharsPerToken,
     aiSystemPrompt:
       typeof saved?.aiSystemPrompt === "string" && saved.aiSystemPrompt.trim()
         ? saved.aiSystemPrompt.trim()
@@ -280,17 +258,30 @@ export async function loadSettings(): Promise<ReaderSettings> {
   delete (merged as StoredSettings).showQuickOrb;
   delete (merged as StoredSettings).dockRightClearedV3;
 
-  // One-shot migration: move plaintext keys out of markelle.json when present.
+  // One-shot migration: move plaintext keys out of markelle.json when present;
+  // also scrub removed CogniStack fields from older settings blobs.
   const hadInlineSecrets =
     (typeof saved?.ollamaApiKey === "string" && saved.ollamaApiKey.length > 0) ||
-    (typeof saved?.cogniStackApiKey === "string" && saved.cogniStackApiKey.length > 0);
-  if (hadInlineSecrets) {
+    (typeof (saved as { cogniStackApiKey?: string } | undefined)?.cogniStackApiKey === "string" &&
+      Boolean((saved as { cogniStackApiKey?: string }).cogniStackApiKey));
+  const hadLegacyCogni =
+    saved != null &&
+    ("aiEngineMode" in saved ||
+      "cogniStackUrl" in saved ||
+      "cogniStackApiKey" in saved ||
+      "cogniStackTokenLimit" in saved ||
+      "cogniStackCharsPerToken" in saved);
+  if (hadInlineSecrets || hadLegacyCogni) {
     try {
-      await saveSecretsBlob({
-        ollamaApiKey: migratedOllamaKey,
-        cogniStackApiKey: migratedCogniKey,
-      });
-      const scrubbed = { ...saved, ollamaApiKey: "", cogniStackApiKey: "" };
+      if (hadInlineSecrets) {
+        await saveSecretsBlob({ ollamaApiKey: migratedOllamaKey });
+      }
+      const scrubbed = { ...saved, ollamaApiKey: "" } as Record<string, unknown>;
+      delete scrubbed.cogniStackApiKey;
+      delete scrubbed.aiEngineMode;
+      delete scrubbed.cogniStackUrl;
+      delete scrubbed.cogniStackTokenLimit;
+      delete scrubbed.cogniStackCharsPerToken;
       await store.set(SETTINGS_KEY, scrubbed);
       await schedulePersist(true);
     } catch {
@@ -351,14 +342,12 @@ export async function saveSettings(settings: ReaderSettings): Promise<void> {
     dockRightClearedV3: true,
     // Never persist secrets in the main settings blob.
     ollamaApiKey: "",
-    cogniStackApiKey: "",
   };
   delete payload.showDesktopOrb;
   delete payload.showQuickOrb;
 
   await saveSecretsBlob({
     ollamaApiKey: settings.ollamaApiKey,
-    cogniStackApiKey: settings.cogniStackApiKey,
   });
   await store.set(SETTINGS_KEY, payload);
   await schedulePersist();

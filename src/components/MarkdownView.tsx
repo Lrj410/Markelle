@@ -25,6 +25,7 @@ import { t } from "../lib/i18n";
 import { useLocale } from "../hooks/useLocale";
 import { useModalFocusTrap } from "../hooks/useModalFocusTrap";
 import { EditorContextMenu, type ContextMenuItem } from "./EditorContextMenu";
+import { IconClose } from "./ui/icons";
 // KaTeX + highlight.js theme + Source Serif 4. Loading these statically inside a
 // lazy chunk keeps them out of the cold start; Vite pulls the CSS in before this
 // module executes, so the first rendered document is never unstyled.
@@ -894,7 +895,7 @@ function MarkdownViewInner({
             aria-label={t("common.close")}
             onClick={() => setLightbox(null)}
           >
-            ×
+            <IconClose size={16} />
           </button>
           <img
             src={lightbox.src}

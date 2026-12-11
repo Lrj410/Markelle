@@ -1,10 +1,10 @@
 # Markelle
 
-**本地优先 · 高性能** Markdown 知识库工作台。打开本机文件夹即成「库」：阅读、编辑、图谱、日记、附件与本地 AI 助手，数据不出本机。
+高性能 Markdown 知识库工作台。打开本机文件夹即成「库」：阅读、编辑、图谱、日记、附件与 AI 助手（本机 / 局域网 / 可选云端 OpenAI 兼容 API）。
 
-**English:** Markelle is a local-first, high-performance Markdown knowledge workspace. Open a folder as a vault — read, edit, graph, capture, and chat with your local LLM. No cloud sync.
+**English:** Markelle is a high-performance Markdown knowledge workspace. Open a folder as a vault — read, edit, graph, capture, and chat with local or optional cloud OpenAI-compatible models.
 
-![version](https://img.shields.io/badge/version-0.1.3-0d9488)
+![version](https://img.shields.io/badge/version-0.1.4-0d9488)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 ![tauri](https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri&logoColor=black)
 ![react](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
@@ -12,16 +12,16 @@
 
 | | |
 |---|---|
-| **当前版本** | `0.1.3` |
+| **当前版本** | `0.1.4` |
 | **仓库** | [github.com/Lrj410/Markelle](https://github.com/Lrj410/Markelle) |
-| **安装包** | [Releases](https://github.com/Lrj410/Markelle/releases) · `Markelle_0.1.3_x64-setup.exe` |
+| **安装包** | [Releases](https://github.com/Lrj410/Markelle/releases) · `Markelle_0.1.4_x64-setup.exe` |
 | **技术栈** | Tauri 2 · React 19 · TypeScript · Vite · Rust · CodeMirror 6 |
 | **变更记录** | [CHANGELOG.md](./CHANGELOG.md) |
 | **安全说明** | [SECURITY.md](./SECURITY.md) |
 
 ---
 
-## 能力一览（v0.1.3）
+## 能力一览（v0.1.4）
 
 ### 库与文件
 - 打开**知识库**（文件夹）或单个 `.md` / `.markdown` / `.mdown` / `.mkd`
@@ -41,12 +41,13 @@
 - **超大文件**：磁盘行索引 + 分页浏览，不全文进内存
 - **导出 HTML** / **打印 → PDF**（命令面板）
 
-### 本地 AI 助手
+### AI 助手
 - 侧栏 AI 面板：总结 / 润色 / 续写 / 纠错 / 翻译 / 提炼双链
-- 对接 **llama.cpp / Ollama / LM Studio** 等本机（或可选局域网）OpenAI 兼容端点
-- **内置滑动窗口记忆**，或外接 **CogniStack** 长期记忆（五段式沉淀与水位闭环）
+- 对接 **llama.cpp / Ollama / LM Studio** 等本机或局域网 OpenAI 兼容端点
+- 可选开启 **外部模型 API**（OpenAI / DeepSeek / Moonshot / SiliconFlow 等 OpenAI 兼容云端；需 API Key）
+- **内置滑动窗口记忆**组织多轮对话
 - 插入光标 / 替换全文或选区 / 追加末尾 / 存为新笔记 / 重试；Esc 中止生成
-- 模型由你本地加载，Markelle **不内置、不硬编码**任何云端模型
+- Markelle **不内置、不硬编码**任何云端模型；云端端点需用户显式开启并自行配置
 
 ### 插件与壳层
 - 内置：沉浸阅读、羊皮纸主题
@@ -57,7 +58,7 @@
 
 ## 快速开始（用户）
 
-1. 打开 [Releases](https://github.com/Lrj410/Markelle/releases)，下载并安装 `Markelle_0.1.0_x64-setup.exe`
+1. 打开 [Releases](https://github.com/Lrj410/Markelle/releases)，下载并安装最新 `Markelle_<version>_x64-setup.exe`
 2. 启动后点**打开库**，选择任意本地文件夹作为知识库
 3. 试一下：`Ctrl+K`、活动栏 **AI 助手**、日历、大纲拖拽、`Ctrl+Shift+N` 捕获
 

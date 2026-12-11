@@ -15,6 +15,24 @@ import { t } from "../lib/i18n";
 import { useLocale } from "../hooks/useLocale";
 import { Select } from "./Select";
 import { formatChord } from "../lib/modKey";
+import {
+  IconAiStar,
+  IconAuxDock,
+  IconChevronDown,
+  IconChevronLeft,
+  IconChevronRight,
+  IconClose,
+  IconExitImmersive,
+  IconImmersive,
+  IconMaximize,
+  IconMinimize,
+  IconMore,
+  IconPlus,
+  IconRestore,
+  IconSave,
+  IconSearch,
+  IconFolder,
+} from "./ui/icons";
 
 interface Props {
   // Tabs & Title state
@@ -367,7 +385,7 @@ function UnifiedHeaderInner({
         {vaultName && (
           <span className="unified-vault-pill" title={vaultName}>
             <span className="vault-pill-icon" aria-hidden>
-              📁
+              <IconFolder size={13} />
             </span>
             <span className="vault-pill-text">{vaultName}</span>
           </span>
@@ -382,9 +400,7 @@ function UnifiedHeaderInner({
             aria-label={t("vault.ctxNewNote")}
            
           >
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-              <path d="M8 2a.75.75 0 0 1 .75.75v4.5h4.5a.75.75 0 0 1 0 1.5h-4.5v4.5a.75.75 0 0 1-1.5 0v-4.5h-4.5a.75.75 0 0 1 0-1.5h4.5v-4.5A.75.75 0 0 1 8 2Z" />
-            </svg>
+            <IconPlus size={14} />
           </button>
         )}
       </div>
@@ -402,16 +418,7 @@ function UnifiedHeaderInner({
                 title={t("tabs.scrollLeft")}
                 aria-label={t("tabs.scrollLeft")}
               >
-                <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden>
-                  <path
-                    d="M10 3.2 5.2 8l4.8 4.8"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                <IconChevronLeft size={12} />
               </button>
             )}
             {/* role="tablist" wraps ONLY the tabs; the scroll arrows are
@@ -480,7 +487,7 @@ function UnifiedHeaderInner({
                     aria-label={`${t("tabs.close")} ${tab.name}`}
                    
                   >
-                    ×
+                    <IconClose size={11} />
                   </button>
                 </div>
               );
@@ -494,16 +501,7 @@ function UnifiedHeaderInner({
                 title={t("tabs.scrollRight")}
                 aria-label={t("tabs.scrollRight")}
               >
-                <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden>
-                  <path
-                    d="M6 3.2 10.8 8 6 12.8"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                <IconChevronRight size={12} />
               </button>
             )}
           </div>
@@ -519,16 +517,7 @@ function UnifiedHeaderInner({
               aria-haspopup="menu"
               aria-expanded={listOpen}
             >
-              <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden>
-                <path
-                  d="M3.2 6 8 10.8 12.8 6"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <IconChevronDown size={12} />
             </button>
 
             {listOpen && (
@@ -573,7 +562,7 @@ function UnifiedHeaderInner({
                           title={t("tabs.close")}
                           aria-label={`${t("tabs.close")} ${tab.name}`}
                         >
-                          ×
+                          <IconClose size={11} />
                         </button>
                       </div>
                     );
@@ -610,11 +599,8 @@ function UnifiedHeaderInner({
             title={formatChord("K")}
             aria-label={t("cmd.label")}
           >
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
-              <path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z" />
-            </svg>
-            <span className="cmd-pill-label">{t("cmd.label")}</span>
-            <kbd className="cmd-pill-kbd">{formatChord("K")}</kbd>
+            <IconSearch size={12} />
+            <span className="cmd-pill-label">{t("cmd.label")}</span>            <kbd className="cmd-pill-kbd">{formatChord("K")}</kbd>
           </button>
         )}
 
@@ -687,14 +673,12 @@ function UnifiedHeaderInner({
                 aria-pressed={rightDockOpen}
                
               >
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
-                  <path d="M14 2.5A1.5 1.5 0 0 0 12.5 1h-9A1.5 1.5 0 0 0 2 2.5v11A1.5 1.5 0 0 0 3.5 15h9a1.5 1.5 0 0 0 1.5-1.5v-11ZM12.5 2.5v11h-2v-11h2ZM9 2.5v11H3.5a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5H9Z" />
-                </svg>
+                <IconAuxDock size={13} />
                 <span className="unified-text-btn-label">{t("panel.auxDock")}</span>
               </button>
             )}
 
-            {/* Local AI Assistant Button */}
+            {/* AI Assistant Button */}
             {onToggleAi && (
               <button
                 type="button"
@@ -703,20 +687,7 @@ function UnifiedHeaderInner({
                 title={t("ai.toolbarTitle")}
                 aria-pressed={aiOpen}
               >
-                <svg width="13" height="13" viewBox="0 0 18 18" fill="none" aria-hidden>
-                  <path
-                    d="M9 2.2l1.4 3 3 1.4-3 1.4L9 11 7.6 8 4.6 6.6l3-1.4L9 2.2Z"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M13.5 11.2l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4ZM4.5 11.8l.5 1.1 1.1.5-1.1.5-.5 1.1-.5-1.1-1.1-.5 1.1-.5.5-1.1Z"
-                    stroke="currentColor"
-                    strokeWidth="1.2"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                <IconAiStar size={13} />
                 <span className="unified-text-btn-label">AI</span>
               </button>
             )}
@@ -725,11 +696,15 @@ function UnifiedHeaderInner({
             <button
               type="button"
               className={clsx("unified-text-btn unified-immersive-btn", { active: immersive })}
-              onClick={onToggleImmersive}
+              onClick={() => onToggleImmersive()}
               title={`${t("toolbar.immersiveTitle")} (F11)`}
+              aria-label={immersive ? t("toolbar.exitImmersive") : t("toolbar.immersive")}
               aria-pressed={immersive}
             >
-              <span className="unified-text-btn-label">{t("toolbar.immersive")}</span>
+              {immersive ? <IconExitImmersive size={13} /> : <IconImmersive size={13} />}
+              <span className="unified-text-btn-label">
+                {immersive ? t("toolbar.exitImmersive") : t("toolbar.immersive")}
+              </span>
             </button>
 
             {/* Save Button (shows explicit state when dirty) */}
@@ -747,9 +722,7 @@ function UnifiedHeaderInner({
               }
              
             >
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
-                <path d="M2.75 1.5a1.25 1.25 0 0 0-1.25 1.25v10.5c0 .69.56 1.25 1.25 1.25h10.5c.69 0 1.25-.56 1.25-1.25V5.121a1.25 1.25 0 0 0-.366-.884l-2.871-2.871A1.25 1.25 0 0 0 10.879 1.5H2.75ZM2.5 13.25V2.75c0-.138.112-.25.25-.25h1.5v3.25a.75.75 0 0 0 .75.75h6a.75.75 0 0 0 .75-.75V2.5h.379c.066 0 .13.026.177.073l2.871 2.871c.047.047.073.111.073.177v7.629a.25.25 0 0 1-.25.25H2.75a.25.25 0 0 1-.25-.25Zm3-8V2.5h4v2.75H5.5Z" />
-              </svg>
+              <IconSave size={13} />
               <span>{dirty ? t("toolbar.saveDirty") : t("toolbar.save")}</span>
             </button>
 
@@ -774,9 +747,7 @@ function UnifiedHeaderInner({
                 aria-label={t("toolbar.more")}
                 aria-expanded={moreOpen}
               >
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-                  <path d="M8 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM1.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM14.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
-                </svg>
+                <IconMore size={14} />
               </button>
 
               {moreOpen && (
@@ -872,7 +843,9 @@ function UnifiedHeaderInner({
                         setMoreOpen(false);
                       }}
                     >
-                      <span>{t("toolbar.immersive")}</span>
+                      <span>
+                        {immersive ? t("toolbar.exitImmersive") : t("toolbar.immersive")}
+                      </span>
                       <kbd>{immersive ? "Esc" : "F11"}</kbd>
                     </button>
                   </div>
@@ -892,9 +865,7 @@ function UnifiedHeaderInner({
             title={t("title.minimize")}
            
           >
-            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-              <path d="M1 5h8" stroke="currentColor" strokeWidth="1.2" />
-            </svg>
+            <IconMinimize size={11} />
           </button>
           <button
             type="button"
@@ -904,28 +875,7 @@ function UnifiedHeaderInner({
             title={maximized ? t("title.restore") : t("title.maximize")}
            
           >
-            {maximized ? (
-              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-                <path
-                  d="M2.5 3.5h5v5h-5zM3.5 2.5h5v5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.1"
-                />
-              </svg>
-            ) : (
-              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-                <rect
-                  x="1.5"
-                  y="1.5"
-                  width="7"
-                  height="7"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.2"
-                />
-              </svg>
-            )}
+            {maximized ? <IconRestore size={11} /> : <IconMaximize size={11} />}
           </button>
           <button
             type="button"
@@ -935,9 +885,7 @@ function UnifiedHeaderInner({
             title={t("common.close")}
            
           >
-            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-              <path d="M2 2l6 6M8 2L2 8" stroke="currentColor" strokeWidth="1.2" />
-            </svg>
+            <IconClose size={11} />
           </button>
         </div>
       </div>

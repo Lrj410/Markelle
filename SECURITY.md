@@ -1,6 +1,6 @@
 # Markelle 威胁模型与安全边界
 
-Markelle 是**本地优先 · 高性能**的 Markdown 知识库工作台（阅读、编辑、图谱、附件与本地 AI）。信任边界是本机用户进程与 WebView；默认不连接云端笔记服务，本地 AI 仅允许本机或显式开启的局域网私有端点。
+Markelle 是高性能 Markdown 知识库工作台（阅读、编辑、图谱、附件与 AI 助手）。信任边界是本机用户进程与 WebView；默认不连接云端笔记服务。AI 端点默认仅允许本机，可按需开启局域网或外部模型 API。
 
 ## 信任假设
 
@@ -14,6 +14,7 @@ Markelle 是**本地优先 · 高性能**的 Markdown 知识库工作台（阅�
 - 磁盘根目录等过宽路径会被拒绝注册为库；系统目录前缀（`C:\Windows`、`C:\Program Files*`、`C:\ProgramData`、`%AppData%`、盘根，以及 Unix 的 `/etc` `/usr` `/bin` 等）同样被拒绝。
 - 用户私密配置目录（`.ssh`、`.aws`、`.gnupg`、`.kube`、`.config`、`.docker`、`.azure`、`.npmrc`）出现在路径任意一段即拒绝注册（Windows 下不区分大小写），避免把私钥 / 凭据树纳入可读范围。
 - 打开单个文件只授权该文件本身，以及**受支持扩展名**（Markdown / 图片 / 音视频 / PDF / zip）的同目录访问——不等于开放整个目录。
+- 未打开库时，笔记正文引用的子目录媒体（如 `images/a.png`）按**文件级**单独授权：仅限媒体扩展名、必须位于该笔记目录树内，且不开放所在子目录的其他文件（其余文件仍按同目录规则判定）。
 - CLI / 文件关联启动的路径**只接受受支持扩展名**（`md`/`markdown`/`mdown`/`mkd` 及图片 / 音视频 / PDF）后才注册进白名单；其余一律忽略，避免免确认地把任意文件纳入可读范围。
 - 启动自动恢复库仅针对 `trustedVaultPaths`（用户曾通过「打开库」确认过的根）。
 - 符号链接在打开库、读写、遍历、插件资源、库样式路径上被拒绝或跳过。
@@ -33,7 +34,7 @@ Markelle 是**本地优先 · 高性能**的 Markdown 知识库工作台（阅�
 - 追加 `form-action 'none'`（禁止表单外发）与 `frame-ancestors 'none'`（禁止被嵌入 / 点击劫持）。
 - `img-src` / `media-src` 仅放行 `'self'`、`https:`、`data:`、`blob:` 与 `mklasset:`（**不含明文 `http:`**）。阅读器默认**剥离**远程 https 图片；需在设置中显式开启「允许远程 https 图片」——该 opt-in 依赖 `img-src`/`media-src` 中的 `https:`，故**保留** `https:`，远程图片默认在应用层被剥离。
 - `style-src` 需 `'unsafe-inline'`（React 内联样式、KaTeX、插件 CSS 注入），已在构建中保留并注明原因。
-- `connect-src` 仅放行本机 loopback、`mklasset:` 与 `api.github.com`；loopback 只保留明文 `http`（本地 AI 端口可由用户配置且为纯 HTTP），不再放行 `https` loopback 通配；局域网 AI 的连通性由应用层 URL 白名单强制（CSP 无法可靠表达 RFC1918）。
+- `connect-src` 放行 `mklasset:`、`http:`、`https:` 与 `api.github.com`（便于本机 / 局域网 / 可选云端 AI 端点）；最终可达性仍由应用层 URL 白名单约束（默认本机，LAN / 外部 API 需显式开启）。
 - 多窗口权限拆分：`doc-*` 次级窗口通过独立 capability 授权，不再继承主窗口的敏感窗口权限。
 
 ## XSS / 内容
@@ -54,12 +55,13 @@ Markelle 是**本地优先 · 高性能**的 Markdown 知识库工作台（阅�
 
 - 库内删除移入系统回收站 / 废纸篓；若移入回收站失败，将明确报错中断，绝不静默回退为永久删除，防止意外丢失数据。
 
-## 本地 AI 与局域网
+## AI 助手与网络端点
 
 - 默认仅允许连接 loopback（`127.0.0.1` / `localhost` / `[::1]`）。
-- 「允许局域网私有端点」开启后，才可连接 RFC1918 **字面量 IP**（`192.168.x` / `10.x` / `172.16–31.x`）；**不接受** `*.local`（DNS 可能解析到公网）。公网 API 始终拒绝。
-- CogniStack 网关地址使用同一套白名单策略。
-- API Key / Bearer Token 存于独立的本机 `markelle.secrets.json`（与常规 `markelle.json` 设置分离）；请求仅发往用户配置的本地或局域网服务。
+- 「允许局域网私有端点」开启后，才可连接 RFC1918 **字面量 IP**（`192.168.x` / `10.x` / `172.16–31.x`）；**不接受** `*.local`（DNS 可能解析到公网）。
+- 「允许外部模型 API」开启后，才可连接非本机 / 非局域网的 OpenAI 兼容 `http(s)` 端点（如云厂商）。**开启即表示用户主动授权把对话与笔记上下文发往该服务商**；默认关闭。
+- API Key / Bearer Token 存于独立的本机 `markelle.secrets.json`（与常规 `markelle.json` 设置分离）。
+- WebView CSP `connect-src` 放行 `http:` / `https:` 以便本机、局域网与云端端点可达；应用层 URL 白名单仍是最终闸门。
 
 ## 加密与更新
 

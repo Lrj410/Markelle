@@ -22,7 +22,7 @@ describe("ollama URL whitelist and LAN policies", () => {
 
   it("blocks non-loopback URLs when allowLan is false", () => {
     expect(() => assertAllowedUrl("http://192.168.1.100:11434", false)).toThrow(
-      "本地 AI 仅允许连接本机",
+      /本机|loopback|默认仅允许/i,
     );
     expect(() => assertAllowedUrl("https://api.openai.com", false)).toThrow();
   });
@@ -38,9 +38,23 @@ describe("ollama URL whitelist and LAN policies", () => {
     expect(() => assertAllowedUrl("http://evil.local:11434", true)).toThrow();
   });
 
-  it("rejects public internet IPs even when allowLan is true", () => {
+  it("rejects public internet hosts even when allowLan is true", () => {
     expect(() => assertAllowedUrl("http://8.8.8.8:11434", true)).toThrow();
     expect(() => assertAllowedUrl("https://api.deepseek.com", true)).toThrow();
+  });
+
+  it("permits public https APIs when allowRemote is true", () => {
+    expect(
+      assertAllowedUrl("https://api.openai.com/v1", { allowRemote: true }),
+    ).toBe("https://api.openai.com/v1");
+    expect(
+      assertAllowedUrl("https://api.deepseek.com/v1", { allowLan: true, allowRemote: true }),
+    ).toBe("https://api.deepseek.com/v1");
+  });
+
+  it("still rejects non-http(s) schemes when allowRemote is true", () => {
+    expect(() => assertAllowedUrl("file:///etc/passwd", { allowRemote: true })).toThrow();
+    expect(() => assertAllowedUrl("ftp://api.openai.com/x", { allowRemote: true })).toThrow();
   });
 
   it("rejects malformed IP addresses with octets exceeding 255", () => {

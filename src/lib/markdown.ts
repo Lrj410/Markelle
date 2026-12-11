@@ -194,6 +194,18 @@ export function resolveLocalUrl(
   }
 }
 
+/**
+ * A standalone note's media is granted per-file only after async resolution.
+ * The first render points at the plain `mklasset` URL, which 403s and can be
+ * memoized as broken by the WebView. Bump the URL once a resolved (granted)
+ * path exists so the retry is a distinct cache entry; `mklasset` ignores the
+ * query string and serves the same file.
+ */
+const MEDIA_GRANT_BUST = "mkv=1";
+function withMediaGrantBust(url: string): string {
+  return `${url}${url.includes("?") ? "&" : "?"}${MEDIA_GRANT_BUST}`;
+}
+
 function decorateWikiLinks(
   html: string,
   vaultFiles: VaultFile[] | undefined,
@@ -264,10 +276,8 @@ function decorateWikiLinks(
       const width = Number(/data-width="(\d+)"/.exec(attrBlob)?.[1] ?? 0) || undefined;
       const height = Number(/data-height="(\d+)"/.exec(attrBlob)?.[1] ?? 0) || undefined;
       const file = files.length ? resolveWikiTarget(target, files) : undefined;
-      let absPath =
-        mediaPaths?.[target] ||
-        mediaPaths?.[target.replace(/\\/g, "/")] ||
-        file?.path;
+      const mapped = mediaPaths?.[target] || mediaPaths?.[target.replace(/\\/g, "/")];
+      let absPath = mapped || file?.path;
       if (!absPath && baseDir) {
         absPath = resolveLocalUrl(target, baseDir, (p) => p, vaultRoot);
       }
@@ -278,7 +288,10 @@ function decorateWikiLinks(
         if (/\.svgz?$/i.test(target)) {
           return `<span class="wiki-embed wiki-embed-denied" title="${engine.utils.escapeHtml(t("md.svgDenied"))}">${engine.utils.escapeHtml(t("md.svgDeniedLabel", { target }))}</span>`;
         }
-        const src = engine.utils.escapeHtml(toAssetUrl(absPath));
+        const gated = toAssetUrl(absPath);
+        const src = engine.utils.escapeHtml(
+          mapped ? withMediaGrantBust(gated) : gated,
+        );
         const alt = engine.utils.escapeHtml(label || target);
         const sizeAttrs = sizeHtmlAttrs(width, height);
         if (kind === "audio" || /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(target)) {
@@ -485,7 +498,7 @@ export function renderMarkdown(
           mediaPaths?.[url.replace(/\\/g, "/")] ||
           mediaPaths?.[decoded.replace(/\\/g, "/")];
         const resolved = mapped
-          ? toAssetUrl(decodeFsPath(mapped))
+          ? withMediaGrantBust(toAssetUrl(decodeFsPath(mapped)))
           : resolveLocalUrl(url, baseDir, toAssetUrl, vaultRoot);
         return `<${tag} ${before}${attr}="${engine.utils.escapeHtml(resolved)}"`;
       },

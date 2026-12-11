@@ -13,17 +13,27 @@ import {
   summarizePrompt,
   translatePrompt,
 } from "../lib/ollama";
-import {
-  prepareConversationContext,
-  runCogniStackBackgroundSummarize,
-  getCogniStackSessionState,
-  clearCogniStackSessionState,
-} from "../lib/aiMemory";
-import { cogniStackCheckHealth } from "../lib/cognistack";
+import { prepareConversationContext } from "../lib/aiMemory";
 import { t } from "../lib/i18n";
 import { useLocale } from "../hooks/useLocale";
-import { useModalFocusTrap } from "../hooks/useModalFocusTrap";
 import { renderMarkdown } from "../lib/markdown";
+import {
+  IconAiStar as IconSparkles,
+  IconCheck,
+  IconContinue,
+  IconCopy,
+  IconExtractLinks as IconTags,
+  IconInsert,
+  IconNewNote,
+  IconPlus,
+  IconPolish,
+  IconProofread,
+  IconReplace as IconReplaceDoc,
+  IconSettings,
+  IconSummarize,
+  IconTranslate,
+  IconTrash,
+} from "./ui/icons";
 
 export interface AiChatMessage {
   id: string;
@@ -64,155 +74,8 @@ interface Props {
   onStatus?: (status: string) => void;
 }
 
-/* --------------------------------------------------------------------------
-   Precision Modern Vector SVG Icons (No crude emojis)
-   -------------------------------------------------------------------------- */
+/* 图标统一来自 ui/icons.tsx（墨线折角体系） */
 
-function IconSparkles({ size = 13, className }: { size?: number; className?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
-      <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3z" />
-      <path d="M19 3v4" />
-      <path d="M21 5h-4" />
-    </svg>
-  );
-}
-
-function IconSummarize({ size = 13 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <line x1="21" x2="3" y1="6" y2="6" />
-      <line x1="15" x2="3" y1="12" y2="12" />
-      <line x1="17" x2="3" y1="18" y2="18" />
-    </svg>
-  );
-}
-
-function IconPolish({ size = 13 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="m15 4-2 4-4 2 4 2 2 4 2-4 4-2-4-2z" />
-      <path d="M4 14l3-3 2 2-3 3z" />
-      <path d="M2 22l6-6" />
-    </svg>
-  );
-}
-
-function IconContinue({ size = 13 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-      <path d="m15 5 4 4" />
-    </svg>
-  );
-}
-
-function IconProofread({ size = 13 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-      <path d="m9 12 2 2 4-4" />
-    </svg>
-  );
-}
-
-function IconTranslate({ size = 13 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="m5 8 6 6" />
-      <path d="m4 14 6-6 2-3" />
-      <path d="M2 5h12" />
-      <path d="M7 2h1" />
-      <path d="m22 22-5-10-5 10" />
-      <path d="M14 18h6" />
-    </svg>
-  );
-}
-
-function IconTags({ size = 13 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z" />
-      <path d="M7 7h.01" />
-    </svg>
-  );
-}
-
-function IconCopy({ size = 12 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-    </svg>
-  );
-}
-
-function IconInsert({ size = 12 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <polyline points="9 10 4 15 9 20" />
-      <path d="M20 4v7a4 4 0 0 1-4 4H4" />
-    </svg>
-  );
-}
-
-function IconReplaceDoc({ size = 12 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-      <path d="M3 3v5h5" />
-      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-      <path d="M16 21h5v-5" />
-    </svg>
-  );
-}
-
-function IconNewNote({ size = 12 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-      <polyline points="14 2 14 8 20 8" />
-      <line x1="12" y1="18" x2="12" y2="12" />
-      <line x1="9" y1="15" x2="15" y2="15" />
-    </svg>
-  );
-}
-
-function IconPlus({ size = 13, className }: { size?: number; className?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
-      <line x1="12" y1="5" x2="12" y2="19" />
-      <line x1="5" y1="12" x2="19" y2="12" />
-    </svg>
-  );
-}
-
-function IconTrash({ size = 13 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M3 6h18" />
-      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-    </svg>
-  );
-}
-
-function IconSettings({ size = 13 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  );
-}
-
-function IconCheck({ size = 12 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  );
-}
 
 /* --------------------------------------------------------------------------
    Memoized markdown body
@@ -279,42 +142,16 @@ function AiAssistantPanelInner({
     provider?: string;
   }>({ tested: false, ok: false });
 
-  const [cogniStatus, setCogniStatus] = useState<{
-    tested: boolean;
-    ok: boolean;
-    version?: string;
-  }>({ tested: false, ok: false });
-
   const [sessionId, setSessionId] = useState<string>(
     () => "s-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6),
   );
-
-  const [lastCogniTelemetry, setLastCogniTelemetry] = useState<{
-    promptTokens?: number;
-    prefixStabilityRatio?: number;
-    hardFit?: number;
-  } | null>(null);
-
-  const [cogniMemoryCount, setCogniMemoryCount] = useState<number>(
-    () => getCogniStackSessionState(sessionId).summaryBlocks.length,
-  );
-  const [showMemoryModal, setShowMemoryModal] = useState(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const feedbackTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const memoryModalRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
-
-  // Focus trap + Escape dismissal for the memory inspector dialog.
-  useModalFocusTrap({
-    active: showMemoryModal,
-    containerRef: memoryModalRef,
-    onEscape: () => setShowMemoryModal(false),
-    initialFocusSelector: ".ai-memory-modal-footer .btn.primary",
-  });
 
   /** Schedule a micro-feedback reset, tracking the handle so unmount can clear it. */
   const scheduleFeedbackReset = useCallback((reset: () => void, ms: number) => {
@@ -400,24 +237,12 @@ function AiAssistantPanelInner({
   useEffect(() => {
     let active = true;
     if (settings.ollamaEnabled && settings.ollamaBaseUrl) {
-      void ollamaCheckConnection(
-        settings.ollamaBaseUrl,
-        settings.ollamaApiKey,
-        settings.ollamaAllowLan,
-      ).then((res) => {
+      void ollamaCheckConnection(settings.ollamaBaseUrl, settings.ollamaApiKey, {
+        allowLan: settings.ollamaAllowLan,
+        allowRemote: settings.ollamaAllowRemote,
+      }).then((res) => {
         if (active) {
           setServerStatus({ tested: true, ok: res.ok, provider: res.provider });
-        }
-      });
-    }
-    if (settings.aiEngineMode === "cognistack" && settings.cogniStackUrl) {
-      void cogniStackCheckHealth(
-        settings.cogniStackUrl,
-        settings.cogniStackApiKey,
-        settings.ollamaAllowLan,
-      ).then((res) => {
-        if (active) {
-          setCogniStatus({ tested: true, ok: res.ok, version: res.version });
         }
       });
     }
@@ -429,9 +254,7 @@ function AiAssistantPanelInner({
     settings.ollamaBaseUrl,
     settings.ollamaApiKey,
     settings.ollamaAllowLan,
-    settings.aiEngineMode,
-    settings.cogniStackUrl,
-    settings.cogniStackApiKey,
+    settings.ollamaAllowRemote,
   ]);
 
   const activeDocName = activePath ? activePath.replace(/\\/g, "/").split("/").pop() : null;
@@ -575,37 +398,6 @@ function AiAssistantPanelInner({
             prev.map((m) => (m.id === assistantMsgId ? { ...m, content: cleaned } : m)),
           );
         }
-        if (prep.engineUsed === "cognistack") {
-          setLastCogniTelemetry({
-            promptTokens: prep.promptTokens,
-            prefixStabilityRatio: prep.prefixStability?.ratio,
-            hardFit:
-              typeof prep.cogniStackResult?.budget?.hardFit === "number"
-                ? prep.cogniStackResult.budget.hardFit
-                : undefined,
-          });
-        }
-
-        if (
-          prep.engineUsed === "cognistack" &&
-          prep.cogniStackResult?.shouldSummarize &&
-          prep.cogniStackResult.toSummarize &&
-          prep.cogniStackResult.toSummarize.length > 0
-        ) {
-          void runCogniStackBackgroundSummarize({
-            settings,
-            toSummarize: prep.cogniStackResult.toSummarize,
-            nextSummarizedThroughMessageId:
-              prep.cogniStackResult.nextSummarizedThroughMessageId || null,
-            nextSummarizedCount: prep.cogniStackResult.nextSummarizedCount || 0,
-            toSummarizePairCount: prep.cogniStackResult.toSummarizePairCount,
-            cacheScope: sessionId,
-            onStatus: (msg) => {
-              onStatus?.(msg);
-              setCogniMemoryCount(getCogniStackSessionState(sessionId).summaryBlocks.length);
-            },
-          });
-        }
       } catch (err: unknown) {
         if (controller.signal.aborted || isAbortError(err)) {
           setMessages((prev) =>
@@ -724,13 +516,10 @@ function AiAssistantPanelInner({
     } catch {
       // Ignore
     }
-    clearCogniStackSessionState(sessionId);
     const nextSessionId = "s-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
     setSessionId(nextSessionId);
-    setCogniMemoryCount(0);
-    setLastCogniTelemetry(null);
     onStatus?.(t("ai.newChatStarted"));
-  }, [generating, STORAGE_KEY, sessionId, onStatus]);
+  }, [generating, STORAGE_KEY, onStatus]);
 
   const handleClearChat = useCallback(() => {
     setMessages([]);
@@ -739,17 +528,15 @@ function AiAssistantPanelInner({
     } catch {
       // Ignore
     }
-    clearCogniStackSessionState(sessionId);
-    setCogniMemoryCount(0);
     onStatus?.(t("ai.clearedMemory"));
-  }, [STORAGE_KEY, sessionId, onStatus]);
+  }, [STORAGE_KEY, onStatus]);
 
   const handleSaveWholeChat = useCallback(() => {
     if (!onCreateNote || messages.length === 0) return;
     const dateStr = new Date().toISOString().slice(0, 10);
     const timeStr = new Date().toTimeString().slice(0, 5).replace(":", "");
     const title = `AI-${dateStr}-${timeStr}`;
-    let mdContent = `---\naiTranscript: true\ndate: ${new Date().toISOString()}\n---\n\n# ${title}\n\n- ${new Date().toLocaleString()}\n- ${settings.aiEngineMode === "cognistack" ? "CogniStack" : "Markelle"}\n- ${settings.ollamaModel || t("ai.modelDefault")}\n\n---\n\n`;
+    let mdContent = `---\naiTranscript: true\ndate: ${new Date().toISOString()}\n---\n\n# ${title}\n\n- ${new Date().toLocaleString()}\n- Markelle\n- ${settings.ollamaModel || t("ai.modelDefault")}\n\n---\n\n`;
 
     for (const msg of messages) {
       if (msg.role === "user") {
@@ -763,7 +550,7 @@ function AiAssistantPanelInner({
     setSavedAllNote(true);
     onStatus?.(t("ai.chatSaved"));
     scheduleFeedbackReset(() => setSavedAllNote(false), 2000);
-  }, [onCreateNote, messages, settings.aiEngineMode, settings.ollamaModel, onStatus, scheduleFeedbackReset]);
+  }, [onCreateNote, messages, settings.ollamaModel, onStatus, scheduleFeedbackReset]);
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -854,57 +641,25 @@ function AiAssistantPanelInner({
                 </span>
               </span>
               <span
-                className={clsx(
-                  "ai-status-pill",
-                  settings.aiEngineMode === "cognistack"
-                    ? cogniStatus.ok
-                      ? "is-online"
-                      : "is-offline"
-                    : "is-online",
-                )}
+                className={clsx("ai-status-pill", "ai-memory-pill", "is-online")}
                 style={{ marginLeft: 6, fontSize: "11px", opacity: 0.9 }}
                 title={
-                  settings.aiEngineMode === "cognistack"
-                    ? cogniStatus.ok
-                      ? t("ai.cogniOnlineWithVer", {
-                          url: settings.cogniStackUrl,
-                          version: cogniStatus.version || "1.4.0",
-                        })
-                      : t("ai.cogniOffline", { url: settings.cogniStackUrl })
-                    : t("ai.builtinMemory")
+                  settings.ollamaAllowRemote
+                    ? t("ai.endpointRemote")
+                    : settings.ollamaAllowLan
+                      ? t("ai.endpointLan")
+                      : t("ai.endpointLocal")
                 }
               >
                 <span className="ai-status-dot" />
                 <span>
-                  {settings.aiEngineMode === "cognistack"
-                    ? "CogniStack"
-                    : t("ai.memoryShort")}
+                  {settings.ollamaAllowRemote
+                    ? t("ai.endpointRemoteShort")
+                    : settings.ollamaAllowLan
+                      ? t("ai.endpointLanShort")
+                      : t("ai.memoryShort")}
                 </span>
               </span>
-              {settings.aiEngineMode === "cognistack" && (
-                <button
-                  type="button"
-                  className={clsx("ai-status-pill", cogniMemoryCount > 0 ? "is-online" : "")}
-                  onClick={() => setShowMemoryModal(true)}
-                  style={{
-                    marginLeft: 4,
-                    fontSize: "10.5px",
-                    cursor: "pointer",
-                    background:
-                      cogniMemoryCount > 0
-                        ? "color-mix(in srgb, var(--accent) 14%, transparent)"
-                        : "rgba(120, 120, 120, 0.08)",
-                    color: cogniMemoryCount > 0 ? "var(--accent-text)" : "var(--ink-soft)",
-                    borderColor:
-                      cogniMemoryCount > 0
-                        ? "color-mix(in srgb, var(--accent) 35%, transparent)"
-                        : "var(--line)",
-                  }}
-                  title={t("ai.cogniOpenTitle")}
-                >
-                  <span>{t("ai.memoryBlocks", { n: cogniMemoryCount })}</span>
-                </button>
-              )}
             </>
           ) : (
             <span className="ai-status-pill is-disabled">
@@ -1276,122 +1031,6 @@ function AiAssistantPanelInner({
         </div>
       </div>
 
-      {/* CogniStack Memory Inspector Modal */}
-      {showMemoryModal && (
-        <div className="ai-memory-modal-overlay" onClick={() => setShowMemoryModal(false)}>
-          <div
-            ref={memoryModalRef}
-            className="ai-memory-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="ai-memory-modal-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="ai-memory-modal-head">
-              <div className="ai-memory-modal-title" id="ai-memory-modal-title">
-                {t("ai.memoryModalTitle")}
-              </div>
-              <button
-                type="button"
-                className="ai-icon-btn"
-                onClick={() => setShowMemoryModal(false)}
-                title={t("ai.close")}
-                aria-label={t("ai.close")}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="ai-memory-modal-stats">
-              <div className="ai-memory-stat-card">
-                <span className="ai-memory-stat-label">{t("ai.memoryStatBlocks")}</span>
-                <span className="ai-memory-stat-value">{cogniMemoryCount}</span>
-              </div>
-              <div className="ai-memory-stat-card">
-                <span className="ai-memory-stat-label">{t("ai.memoryStatRounds")}</span>
-                <span className="ai-memory-stat-value">
-                  {getCogniStackSessionState().summarizedCount}
-                </span>
-              </div>
-              <div className="ai-memory-stat-card">
-                <span className="ai-memory-stat-label">{t("ai.memoryStatWaterline")}</span>
-                <span className="ai-memory-stat-value ai-memory-stat-mono">
-                  {getCogniStackSessionState().summarizedThroughMessageId ||
-                    t("ai.memoryWaterlineInit")}
-                </span>
-              </div>
-              <div className="ai-memory-stat-card">
-                <span className="ai-memory-stat-label">{t("ai.memoryStatTokens")}</span>
-                <span className="ai-memory-stat-value">
-                  {lastCogniTelemetry?.promptTokens != null
-                    ? lastCogniTelemetry.promptTokens.toLocaleString()
-                    : "—"}
-                </span>
-              </div>
-              <div className="ai-memory-stat-card">
-                <span className="ai-memory-stat-label">{t("ai.memoryStatPrefix")}</span>
-                <span className="ai-memory-stat-value">
-                  {lastCogniTelemetry?.prefixStabilityRatio != null
-                    ? `${Math.round(lastCogniTelemetry.prefixStabilityRatio * 100)}%`
-                    : "—"}
-                </span>
-              </div>
-            </div>
-
-            <div className="ai-memory-modal-body">
-              <div className="ai-memory-blocks-head">
-                <span>{t("ai.memoryBlocksHeading")}</span>
-              </div>
-              {getCogniStackSessionState().summaryBlocks.length === 0 ? (
-                <div className="ai-memory-empty">
-                  <p>{t("ai.memoryEmpty")}</p>
-                  <p className="ai-memory-empty-tip">{t("ai.memoryEmptyHint")}</p>
-                </div>
-              ) : (
-                <div className="ai-memory-blocks-list">
-                  {getCogniStackSessionState().summaryBlocks.map((blk, idx) => (
-                    <div key={blk.id || idx} className="ai-memory-block-card">
-                      <div className="ai-memory-block-meta">
-                        <span>
-                          {t("ai.memoryBlockLabel", { n: idx + 1 })}
-                          {blk.kind ? ` (${blk.kind})` : ""}
-                        </span>
-                        <span>
-                          {t("ai.memoryThrough", {
-                            id: blk.throughMessageId || t("ai.memoryLatest"),
-                          })}
-                        </span>
-                      </div>
-                      <pre className="ai-memory-block-text">{blk.text}</pre>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="ai-memory-modal-footer">
-              <button
-                type="button"
-                className="btn secondary small"
-                onClick={() => {
-                  clearCogniStackSessionState();
-                  setCogniMemoryCount(0);
-                  onStatus?.(t("ai.memoryResetDone"));
-                }}
-              >
-                {t("ai.memoryReset")}
-              </button>
-              <button
-                type="button"
-                className="btn primary small"
-                onClick={() => setShowMemoryModal(false)}
-              >
-                {t("ai.memoryDone")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

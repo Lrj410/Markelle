@@ -79,24 +79,19 @@ export interface ReaderSettings {
   spellcheck: boolean;
   /** Quick-capture target relative to vault (or "daily"). */
   captureTarget: "daily" | "inbox";
-  /** Enable localhost-only Ollama assist. */
+  /** Enable AI assistant (OpenAI-compatible local / LAN / cloud endpoints). */
   ollamaEnabled: boolean;
   ollamaBaseUrl: string;
   ollamaModel: string;
-  /** Optional API Key / Bearer token for local/LAN OpenAI-compatible endpoints */
+  /** Optional API Key / Bearer token for authenticated OpenAI-compatible endpoints */
   ollamaApiKey: string;
-  /** Allow connecting to private LAN IP ranges (192.168.x.x, 10.x.x.x, 172.16-31.x.x, .local) */
+  /** Allow connecting to private LAN IP ranges (192.168.x / 10.x / 172.16–31.x literal IPs) */
   ollamaAllowLan: boolean;
-  /** Context & memory engine mode: 'builtin' (default) or 'cognistack' */
-  aiEngineMode: "builtin" | "cognistack";
-  /** CogniStack gateway endpoint (e.g. http://127.0.0.1:7331) */
-  cogniStackUrl: string;
-  /** CogniStack API Key if gateway requires authentication */
-  cogniStackApiKey: string;
-  /** CogniStack context window limit (default: 8192) */
-  cogniStackTokenLimit: number;
-  /** CogniStack characters-per-token ratio hint (1=conservative, 2=balanced CJK, 3=dense code) */
-  cogniStackCharsPerToken: number;
+  /**
+   * Allow non-loopback / non-LAN hosts (e.g. https://api.openai.com/v1).
+   * When enabled, note content you send to the assistant leaves this machine.
+   */
+  ollamaAllowRemote: boolean;
   /** System prompt persona for AI responses */
   aiSystemPrompt: string;
   /** Model temperature (0.0 to 1.0) */
@@ -152,11 +147,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   ollamaModel: "llama3.2",
   ollamaApiKey: "",
   ollamaAllowLan: false,
-  aiEngineMode: "builtin",
-  cogniStackUrl: "http://127.0.0.1:7331",
-  cogniStackApiKey: "",
-  cogniStackTokenLimit: 8192,
-  cogniStackCharsPerToken: 2,
+  ollamaAllowRemote: false,
   aiSystemPrompt: "你是一位专业高效的个人知识库助手，请直接输出精炼、准确的 Markdown 格式结果，不带多余的客套寒暄。",
   aiTemperature: 0.7,
   recentVaultPaths: [],
