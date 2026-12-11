@@ -29,6 +29,8 @@ interface Props {
   vimMode?: boolean;
   spellcheck?: boolean;
   readOnly?: boolean;
+  /** Override chrome label when readOnly (e.g. large-file permanent lock). */
+  readOnlyLabel?: string;
   scrollToLine?: number | null;
   onScrolledToLine?: () => void;
   findRequest?: number;
@@ -75,6 +77,7 @@ export function SourceWorkbench({
   vimMode,
   spellcheck,
   readOnly = false,
+  readOnlyLabel,
   scrollToLine,
   onScrolledToLine,
   findRequest,
@@ -119,7 +122,7 @@ export function SourceWorkbench({
       <div className="source-chrome" role="toolbar" aria-label={t("source.chrome")}>
         <div className="source-chrome-left">
           <span className="source-chrome-kicker">
-            {readOnly ? t("source.readOnly") : t("source.label")}
+            {readOnly ? (readOnlyLabel ?? t("source.readOnly")) : t("source.label")}
           </span>
           <div
             className="source-format"

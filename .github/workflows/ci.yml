@@ -10,8 +10,12 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    runs-on: windows-latest
+  frontend:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +32,15 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: npm run smoke
+
+  rust:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
@@ -35,13 +48,10 @@ jobs:
         with:
           workspaces: src-tauri
       - name: Rust format
-        working-directory: src-tauri
         run: cargo fmt --check
       - name: Rust tests
-        working-directory: src-tauri
         run: cargo test
       - name: Clippy
-        working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
 
   audit-rust:

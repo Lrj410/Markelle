@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { queryVault, type QueryHit } from "../lib/vault";
+import { queryVault, searchVault, type QueryHit, type SearchHit } from "../lib/vault";
 import { t } from "../lib/i18n";
 import { useLocale } from "../hooks/useLocale";
 import { EmptyState } from "./ui/EmptyState";
@@ -9,16 +9,25 @@ interface Props {
   onOpenFile: (path: string, line?: number) => void;
 }
 
+type HitRow =
+  | { kind: "meta"; path: string; name: string }
+  | { kind: "content"; path: string; name: string; line: number; preview: string };
+
+/** Structured vault filters use query_vault; plain text uses content search. */
+function looksStructured(q: string): boolean {
+  return /\b(tag|path|name):/i.test(q);
+}
+
 export function QueryPanel({ vaultRoot, onOpenFile }: Props) {
   useLocale();
   const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<QueryHit[]>([]);
+  const [pathFilter, setPathFilter] = useState("");
+  const [hits, setHits] = useState<HitRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [ran, setRan] = useState(false);
+  const [mode, setMode] = useState<"meta" | "content">("content");
 
-  // Guards against setState after unmount and against a slower earlier query
-  // overwriting a newer one.
   const mountedRef = useRef(true);
   const runIdRef = useRef(0);
   useEffect(
@@ -31,7 +40,8 @@ export function QueryPanel({ vaultRoot, onOpenFile }: Props) {
   const run = async () => {
     if (!vaultRoot) return;
     const q = query.trim();
-    if (!q) {
+    const pathQ = pathFilter.trim();
+    if (!q && !pathQ) {
       setHits([]);
       setError("");
       setRan(false);
@@ -43,9 +53,34 @@ export function QueryPanel({ vaultRoot, onOpenFile }: Props) {
     setError("");
     setRan(true);
     try {
-      const result = await queryVault(vaultRoot, q);
-      if (stale()) return;
-      setHits(result);
+      const structured = looksStructured(q) || Boolean(pathQ && !q);
+      let next: HitRow[] = [];
+      if (structured || (!q && pathQ)) {
+        const composed = pathQ && !looksStructured(q)
+          ? `path:${pathQ}${q ? ` ${q}` : ""}`.trim()
+          : pathQ && !/\bpath:/i.test(q)
+            ? `${q} path:${pathQ}`.trim()
+            : q || `path:${pathQ}`;
+        const result: QueryHit[] = await queryVault(vaultRoot, composed);
+        if (stale()) return;
+        next = result.map((h) => ({ kind: "meta" as const, path: h.path, name: h.name }));
+        setMode("meta");
+      } else {
+        const result: SearchHit[] = await searchVault(vaultRoot, q);
+        if (stale()) return;
+        const pathNeedle = pathQ.toLowerCase();
+        next = result
+          .filter((h) => !pathNeedle || h.path.toLowerCase().includes(pathNeedle))
+          .map((h) => ({
+            kind: "content" as const,
+            path: h.path,
+            name: h.name,
+            line: h.line,
+            preview: h.preview,
+          }));
+        setMode("content");
+      }
+      setHits(next);
     } catch (err) {
       if (stale()) return;
       setHits([]);
@@ -86,11 +121,20 @@ export function QueryPanel({ vaultRoot, onOpenFile }: Props) {
           placeholder={t("query.hint")}
           aria-label={t("panel.query")}
         />
+        <input
+          type="search"
+          value={pathFilter}
+          onChange={(e) => setPathFilter(e.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder={t("query.pathFilter")}
+          aria-label={t("query.pathFilter")}
+          className="query-path-filter"
+        />
         <button type="submit" className="btn primary query-run" disabled={loading}>
           {t("query.run")}
         </button>
       </form>
-      <p className="query-hint panel-empty quiet">{t("query.hint")}</p>
+      <p className="query-hint panel-empty quiet">{t("query.hintDetail")}</p>
       {error && <EmptyState>{error}</EmptyState>}
       {loading && (
         <EmptyState quiet busy>
@@ -102,19 +146,26 @@ export function QueryPanel({ vaultRoot, onOpenFile }: Props) {
       )}
       {hits.length > 0 && (
         <div className="panel-list-head">
-          {t("panel.query")}
+          {mode === "content" ? t("query.contentHits") : t("panel.query")}
           {loading ? ` · ${t("common.loading")}` : ` · ${hits.length}`}
         </div>
       )}
       {hits.map((hit) => (
         <button
-          key={hit.path}
+          key={hit.kind === "content" ? `${hit.path}:${hit.line}:${hit.preview}` : hit.path}
           type="button"
           className="backlink-item"
-          onClick={() => onOpenFile(hit.path)}
+          onClick={() =>
+            onOpenFile(hit.path, hit.kind === "content" && hit.line > 0 ? hit.line : undefined)
+          }
         >
-          <span className="backlink-name">{hit.name}</span>
-          <span className="backlink-preview">{hit.path}</span>
+          <span className="backlink-name">
+            {hit.name}
+            {hit.kind === "content" && hit.line > 0 ? `:${hit.line}` : ""}
+          </span>
+          <span className="backlink-preview">
+            {hit.kind === "content" && hit.preview ? hit.preview : hit.path}
+          </span>
         </button>
       ))}
     </aside>

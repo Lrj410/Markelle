@@ -2469,6 +2469,27 @@ html[data-theme="dark"] .main-pane[data-mode="split"] {
   background-color: var(--surface-inset);
 }
 
+.canvas-board-world {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+  width: 2000px;
+  height: 1400px;
+}
+
+.canvas-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.canvas-zoom-label {
+  min-width: 3.2em;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
 .canvas-card {
   position: absolute;
   display: flex;
@@ -2480,6 +2501,35 @@ html[data-theme="dark"] .main-pane[data-mode="split"] {
   background: var(--paper-elevated);
   box-shadow: var(--shadow);
   overflow: hidden;
+}
+
+.canvas-card.is-note {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.canvas-card-note {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 4px;
+  padding: 4px 6px 6px;
+}
+
+.canvas-card-path {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  padding: 2px 0;
+  outline: none;
+}
+
+.canvas-card-open {
+  align-self: flex-start;
 }
 
 .canvas-card-delete {
@@ -3201,6 +3251,7 @@ html[data-theme="dark"] .main-pane[data-mode="split"] {
 
 .query-form {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 0 var(--space-2) var(--space-2);
   align-items: center;
@@ -3208,6 +3259,11 @@ html[data-theme="dark"] .main-pane[data-mode="split"] {
 
 .query-form input {
   flex: 1;
+  min-width: 120px;
+}
+
+.query-path-filter {
+  flex: 0.8 1 100px;
 }
 
 .query-run {
@@ -4734,7 +4790,7 @@ html[data-theme="dark"] .main-pane[data-mode="split"] {
   margin: 0;
 }
 
-/* CogniStack Subpanel Box */
+/* AI settings subpanel */
 .ai-subpanel-card {
   margin-top: 14px;
   padding: var(--space-4);
@@ -4816,7 +4872,7 @@ html[data-theme="dark"] .main-pane[data-mode="split"] {
   text-align: center;
 }
 
-/* CogniStack Memory Inspector Modal */
+/* AI memory inspector modal */
 .ai-memory-modal-overlay {
   position: fixed;
   inset: 0;

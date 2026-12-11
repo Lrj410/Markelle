@@ -12,7 +12,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
-import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
 import { askConfirm, askAlert } from "./lib/appConfirm";
 import { askPrompt } from "./lib/appPrompt";
 import { UnifiedHeader } from "./components/UnifiedHeader";
@@ -30,7 +30,7 @@ import { AiAssistantPanel } from "./components/AiAssistantPanel";
 import { CaptureDialog } from "./components/CaptureDialog";
 import { SplitScrollPane } from "./components/SplitScrollPane";
 import { CanvasBoard } from "./components/CanvasBoard";
-import { historyClearNote, historySaveSnapshot } from "./lib/history";
+import { historyClearNote } from "./lib/history";
 import { buildExportHtml, downloadTextFile, embedLocalImagesInHtml, printHtmlDocument } from "./lib/exportDoc";
 import { renderMarkdown } from "./lib/markdown";
 import {
@@ -154,6 +154,7 @@ import { matchKeybinding } from "./lib/keybinding";
 import { formatChord } from "./lib/modKey";
 import { useBusy } from "./hooks/useBusy";
 import { useCtrlWheelZoom } from "./hooks/useCtrlWheelZoom";
+import { useDocumentSave } from "./hooks/useDocumentSave";
 import { useResolvedDark } from "./hooks/useResolvedDark";
 import { useWindowLifecycle } from "./hooks/useWindowLifecycle";
 import { useVaultActions } from "./hooks/useVaultActions";
@@ -1113,192 +1114,21 @@ function App() {
     }
   }, [openPath]);
 
-  const saveFile = useCallback(async (targetTab?: DocTab, isAutosave = false) => {
-    const tabToSave =
-      targetTab ??
-      (activeIdRef.current ? tabsRef.current.find((t) => t.id === activeIdRef.current) : null) ??
-      active;
-    if (!tabToSave) return;
-    const block = getWriteBlockReason(tabToSave);
-    if (block === "truncated") {
-      setStatus(t("app.waitHydrateSave"));
-      return;
-    }
-    // A backend-buffered tab keeps only a preview in `content`; the real text
-    // lives in Rust. Writing `content` here would truncate the note on disk.
-    if (block === "backendBuffer") {
-      setStatus(t("app.largeReadOnlySave"));
-      return;
-    }
-    const tabId = tabToSave.id;
-    const path = tabToSave.path;
-    const enc = (tabToSave.encoding ?? "utf-8").toLowerCase();
-    if (enc !== "utf-8" && enc !== "utf8") {
-      // Do not block/prompt during automatic background idle saves; wait for explicit user save
-      if (isAutosave) return;
-      const ok = await askConfirm(
-        t("app.confirmReencode", { enc: tabToSave.encoding ?? "" }),
-        { title: "Markelle", kind: "warning" },
-      );
-      if (!ok) return;
-    }
-
-    const run = async () => {
-      const tab = tabsRef.current.find((t) => t.id === tabId);
-      if (!tab || tab.path !== path || tab.truncated || tab.backendBuffer) return;
-      const knownMtime = tab.diskMtimeMs ?? 0;
-      try {
-        if (knownMtime > 0) {
-          try {
-            const st = await statMarkdownFile(path);
-            if (st.mtimeMs > knownMtime + 2) {
-              const ok = await askConfirm(
-                t("app.confirmDiskOverwrite"),
-                { title: "Markelle", kind: "warning" },
-              );
-              if (!ok) {
-                setStatus(t("app.cancelledSaveDiskChanged"));
-                return;
-              }
-            }
-          } catch {
-            /* missing file — proceed to write */
-          }
-        }
-        const latest = tabsRef.current.find((t) => t.id === tabId);
-        if (!latest || latest.path !== path || latest.truncated || latest.backendBuffer)
-          return;
-
-        let toSave = latest.content;
-        if (latest.cryptoPassphrase) {
-          if (isEncryptedNote(latest.content)) {
-            // Already ciphertext in the buffer — never wrap again.
-            toSave = latest.content;
-          } else {
-            toSave = await encryptNote(latest.content, latest.cryptoPassphrase);
-          }
-        }
-        const st = await writeMarkdownFile(path, toSave);
-        setTabs((prev) =>
-          prev.map((t) =>
-            t.id === tabId && t.path === path
-              ? {
-                  ...t,
-                  savedContent: latest.content,
-                  truncated: false,
-                  encoding: "utf-8",
-                  size: st.size,
-                  diskMtimeMs: st.mtimeMs,
-                }
-              : t,
-          ),
-        );
-        snoozedDiskRef.current = null;
-        setStatus(t("app.saved"));
-        if (graphOpen) setGraphEpoch((n) => n + 1);
-        const v = vaultRef.current;
-        const s = settingsRef.current;
-        if (v && s.historyEnabled && !(latest.backendBuffer || latest.large)) {
-          if (latest.cryptoPassphrase || isEncryptedNote(toSave)) {
-            /* encrypted notes never snapshot — plaintext history purged on encrypt */
-          } else {
-            void historySaveSnapshot(
-              v.root,
-              path,
-              latest.content,
-              s.historyMaxVersions,
-            ).catch((err) => reportNonFatal("historySaveSnapshot", err));
-          }
-        }
-      } catch (err) {
-        setStatus(formatAppError(err));
-      }
-    };
-
-    const queued = saveChainRef.current.then(run, run);
-    saveChainRef.current = queued.then(
-      () => undefined,
-      () => undefined,
-    );
-    await queued;
-  }, [active, graphOpen]);
-
-  const saveAs = useCallback(async () => {
-    if (!active) return;
-    const block = getWriteBlockReason(active);
-    if (block === "truncated") {
-      setStatus(t("app.waitHydrateSaveAs"));
-      return;
-    }
-    // Preview-only buffers must not be written as complete files.
-    if (block === "backendBuffer") {
-      setStatus(t("app.largeReadOnlySave"));
-      return;
-    }
-    const target = await saveDialog({
-      filters: [{ name: "Markdown", extensions: ["md"] }],
-      defaultPath: active.name,
-    });
-    if (!target) return;
-    try {
-      await registerAccess([target]);
-      // Conflict check before any write — avoid overwriting then cancelling.
-      const existingOther = tabsRef.current.find(
-        (t) =>
-          t.path.replace(/\\/g, "/").toLowerCase() ===
-            target.replace(/\\/g, "/").toLowerCase() && t.id !== active.id,
-      );
-      if (existingOther) {
-        if (isDirty(existingOther)) {
-          const ok = await askConfirm(
-            t("app.confirmSaveAsClose", { name: existingOther.name }),
-            { title: "Markelle", kind: "warning" },
-          );
-          if (!ok) {
-            setStatus(t("app.cancelledSaveAs"));
-            return;
-          }
-        }
-        const next = tabsRef.current.filter((t) => t.id !== existingOther.id);
-        tabsRef.current = next;
-        setTabs(next);
-      }
-      // Write the latest in-memory content (edits made while the dialog was open are kept).
-      const latest = tabsRef.current.find((t) => t.id === active.id);
-      let toWrite = latest?.content ?? active.content;
-      const pass = latest?.cryptoPassphrase ?? active.cryptoPassphrase;
-      if (pass && !isEncryptedNote(toWrite)) {
-        toWrite = await encryptNote(toWrite, pass);
-      }
-      await writeMarkdownFile(target, toWrite);
-      const opened = await readMarkdownFile(target, true);
-      const dir = dirname(opened.path);
-      // Keep an unlocked editing session if the source tab had a passphrase.
-      const keepPass = pass && isEncryptedNote(toWrite) ? pass : undefined;
-      const editorContent =
-        keepPass && isEncryptedNote(opened.content)
-          ? latest?.content ?? active.content
-          : opened.content;
-      patchActive({
-        path: opened.path,
-        name: opened.name,
-        content: editorContent,
-        savedContent: editorContent,
-        cryptoPassphrase: keepPass,
-        baseDir: dir,
-        size: opened.size,
-        truncated: false,
-        encoding: opened.encoding,
-        diskMtimeMs: opened.mtimeMs,
-      });
-      const nextRecent = await pushRecent({ path: opened.path, name: opened.name });
-      setRecent(nextRecent);
-      snoozedDiskRef.current = null;
-      setStatus(t("app.savedAs"));
-    } catch (err) {
-      setStatus(formatAppError(err));
-    }
-  }, [active, patchActive]);
+  const { saveFile, saveAs } = useDocumentSave({
+    active,
+    graphOpen,
+    setTabs,
+    tabsRef,
+    activeIdRef,
+    vaultRef,
+    settingsRef,
+    saveChainRef,
+    snoozedDiskRef,
+    setStatus,
+    setRecent,
+    setGraphEpoch,
+    patchActive,
+  });
 
   const confirmCloseTab = useCallback(async (tab: DocTab) => {
     if (!isDirty(tab)) return true;
@@ -3645,6 +3475,11 @@ function App() {
                         vimMode={settings.vimMode}
                         spellcheck={settings.spellcheck}
                         readOnly={Boolean(active.truncated || active.backendBuffer)}
+                        readOnlyLabel={
+                          active.backendBuffer && !active.truncated
+                            ? t("source.readOnlyLarge")
+                            : undefined
+                        }
                         scrollToLine={scrollLine}
                         onScrolledToLine={() => setScrollLine(null)}
                         findRequest={findRequest}
@@ -3692,6 +3527,11 @@ function App() {
                             vimMode={settings.vimMode}
                             spellcheck={settings.spellcheck}
                             readOnly={Boolean(active.truncated || active.backendBuffer)}
+                            readOnlyLabel={
+                              active.backendBuffer && !active.truncated
+                                ? t("source.readOnlyLarge")
+                                : undefined
+                            }
                             scrollToLine={scrollLine}
                             onScrolledToLine={() => setScrollLine(null)}
                             findRequest={findRequest}
@@ -3854,6 +3694,10 @@ function App() {
         open={canvasOpen}
         initialJson={canvasInitialJson}
         onClose={() => setCanvasOpen(false)}
+        onOpenNote={(path) => {
+          void openPath(path, false, undefined, { authorize: true });
+          setCanvasOpen(false);
+        }}
         onSave={async (json) => {
           const v = vaultRef.current;
           if (!v) throw new Error(t("vault.needOpen"));

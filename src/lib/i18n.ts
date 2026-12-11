@@ -238,7 +238,7 @@ const messages = {
     "ailib.diagOllamaChatErr": "Ollama /api/chat: {error}",
     "ailib.diagOllamaGenEmpty": "Ollama /api/generate 返回空内容",
     "ailib.diagOllamaGenHttp": "Ollama /api/generate HTTP {status}",
-    "ailib.diagOllamaGenErr": "Ollama /api/generate: {error}",
+    "ailib.diagOllamaGenErr": "Ollama /api/generate: {error}",
     "ailib.pluginEnableFirst": "请先启用插件「{name}」",
     "ailib.pluginEnabled": "{name} 已开启",
     "ailib.pluginDisabled": "{name} 已关闭",
@@ -258,7 +258,10 @@ const messages = {
     "calendar.prev": "上一月",
     "calendar.next": "下一月",
     "calendar.dayHasNote": "{date} · 有日记",
-    "query.hint": "支持 tag:、path:、name: 等前缀；Enter 运行",
+    "query.hint": "输入关键词搜正文，或 tag: / path: / name: 过滤",
+    "query.hintDetail": "普通关键词走正文搜索（含行号预览）；带 tag:/path:/name: 走结构化查询",
+    "query.pathFilter": "路径包含…",
+    "query.contentHits": "正文命中",
     "query.run": "运行",
     "history.needNote": "请先打开一篇笔记",
     "history.refresh": "刷新",
@@ -272,6 +275,13 @@ const messages = {
     "history.showMoreDiff": "显示更多差异（剩余 {n} 行）",
     "canvas.saved": "画布已保存",
     "canvas.addText": "添加文本",
+    "canvas.addNote": "添加笔记卡",
+    "canvas.notePath": "笔记路径…",
+    "canvas.notePlaceholder": "笔记备注",
+    "canvas.openNote": "打开笔记",
+    "canvas.zoom": "缩放",
+    "canvas.zoomIn": "放大",
+    "canvas.zoomOut": "缩小",
     "canvas.deleteCard": "删除卡片",
     "canvas.title": "画布",
     "canvas.save": "保存",
@@ -319,7 +329,7 @@ const messages = {
     "settings.ollamaAllowRemoteLabel": "允许外部模型 API（公网 / 云端）",
     "settings.ollamaAllowRemoteDesc":
       "允许连接非本机、非局域网的 OpenAI 兼容 HTTPS/HTTP 端点（如 OpenAI、DeepSeek）。开启后，对话与笔记上下文将发往该服务商",
-    "settings.ollamaProviderFallback": "AI 端点",
+    "settings.ollamaProviderFallback": "AI 端点",
     "settings.tuningHead": "AI 行为与模型微调 (Persona & Tuning)",
     "settings.systemPromptLabel": "系统角色设定 (System Prompt)",
     "settings.systemPromptDesc": "注入大模型顶部的全局指令，约束其回答格式与行文风格",
@@ -443,6 +453,7 @@ const messages = {
     "source.chrome": "源码编辑工具",
     "source.label": "源码",
     "source.readOnly": "源码 · 只读加载中",
+    "source.readOnlyLarge": "源码 · 超大文件只读（暂不支持应用内保存）",
     "source.formatGroup": "Markdown 格式",
     "source.boldTitle": "粗体 Ctrl+B",
     "source.italicTitle": "斜体 Ctrl+I",
@@ -504,7 +515,7 @@ const messages = {
     "md.jumpToTitle": "输入页码后按回车跳转",
     "md.pageUnit": "页",
     "md.switchToSource": "切换源码 (Ctrl+E)",
-    "app.largeDocReadNotice": "超大文件流畅阅读 · 当前第 {page} / {count} 页（第 {from} - {to} 行 / 共 {lines} 行 · {size}）",
+    "app.largeDocReadNotice": "超大文件流畅阅读 · 当前第 {page} / {count} 页（第 {from} - {to} 行 / 共 {lines} 行 · {size}）· 源码模式可浏览，应用内保存暂不可用",
     "app.largeDocPagedNotice": "大文件分页阅读模式 · 当前第 {page} / {count} 页 · 全文约 {size}",
     "app.indexingBackground": "后台索引中…",
     "app.closeWindowFailed": "无法关闭窗口",
@@ -717,13 +728,13 @@ const messages = {
     "ai.heroBody": "连接本机推理工具，或开启外部模型 API（OpenAI 兼容）。",
     "ai.heroHint": "点击上方快捷指令，或在下方输入指令，与当前笔记进行深度创作与重构。",
     "ai.serverOk": "已连接 {provider} · 模型: {model}",
-    "ai.serverDown": "端点未响应，请检查服务地址、密钥与网络策略",
+    "ai.serverDown": "端点未响应，请检查服务地址、密钥与网络策略",
     "ai.memoryShort": "本机",
     "ai.endpointLocal": "本机 loopback 端点",
     "ai.endpointLan": "局域网私有端点已允许",
     "ai.endpointRemote": "外部 / 云端模型 API 已允许（内容会离开本机）",
     "ai.endpointLanShort": "局域网",
-    "ai.endpointRemoteShort": "云端 API",
+    "ai.endpointRemoteShort": "云端 API",
     "ai.modelDefault": "默认",
     "ai.localProvider": "AI 端点",
     "ai.you": "你",
@@ -742,8 +753,8 @@ const messages = {
     "ai.savedAsNote": "已存为笔记",
     "ai.saveAsNoteBtn": "存为新笔记",
     "ai.retry": "用同一指令重新生成",
-    "ai.retryBtn": "重试",
-    "ai.close": "关闭",
+    "ai.retryBtn": "重试",
+    "ai.close": "关闭",
     "welcome.newNoteHint": "起草空白文档",
     "welcome.cmdHint": "快速命令与搜索",
     "large.hydrateDone": "已完整加载 · {size} · {lines} 行",
@@ -985,7 +996,7 @@ const messages = {
     "ailib.diagOllamaChatErr": "Ollama /api/chat: {error}",
     "ailib.diagOllamaGenEmpty": "Ollama /api/generate returned empty content",
     "ailib.diagOllamaGenHttp": "Ollama /api/generate HTTP {status}",
-    "ailib.diagOllamaGenErr": "Ollama /api/generate: {error}",
+    "ailib.diagOllamaGenErr": "Ollama /api/generate: {error}",
     "ailib.pluginEnableFirst": "Enable plugin “{name}” first",
     "ailib.pluginEnabled": "{name} enabled",
     "ailib.pluginDisabled": "{name} disabled",
@@ -1005,7 +1016,10 @@ const messages = {
     "calendar.prev": "Previous month",
     "calendar.next": "Next month",
     "calendar.dayHasNote": "{date} · has note",
-    "query.hint": "Use tag:, path:, name: prefixes; Enter to run",
+    "query.hint": "Keywords search content, or tag: / path: / name: filters",
+    "query.hintDetail": "Plain keywords use content search (line + preview); tag:/path:/name: use structured query",
+    "query.pathFilter": "Path contains…",
+    "query.contentHits": "Content hits",
     "query.run": "Run",
     "history.needNote": "Open a note first",
     "history.refresh": "Refresh",
@@ -1019,6 +1033,13 @@ const messages = {
     "history.showMoreDiff": "Show more diff ({n} lines left)",
     "canvas.saved": "Canvas saved",
     "canvas.addText": "Add text",
+    "canvas.addNote": "Add note card",
+    "canvas.notePath": "Note path…",
+    "canvas.notePlaceholder": "Note caption",
+    "canvas.openNote": "Open note",
+    "canvas.zoom": "Zoom",
+    "canvas.zoomIn": "Zoom in",
+    "canvas.zoomOut": "Zoom out",
     "canvas.deleteCard": "Delete card",
     "canvas.title": "Canvas",
     "canvas.save": "Save",
@@ -1066,7 +1087,7 @@ const messages = {
     "settings.ollamaAllowRemoteLabel": "Allow external model APIs (public / cloud)",
     "settings.ollamaAllowRemoteDesc":
       "Allow non-loopback, non-LAN OpenAI-compatible HTTPS/HTTP endpoints (e.g. OpenAI, DeepSeek). When enabled, chat and note context are sent to that provider",
-    "settings.ollamaProviderFallback": "AI endpoint",
+    "settings.ollamaProviderFallback": "AI endpoint",
     "settings.tuningHead": "AI behaviour & model tuning",
     "settings.systemPromptLabel": "System prompt (persona)",
     "settings.systemPromptDesc": "Global instruction injected at the top of the model to constrain its answer format and tone",
@@ -1190,6 +1211,7 @@ const messages = {
     "source.chrome": "Source editor tools",
     "source.label": "Source",
     "source.readOnly": "Source · read-only while loading",
+    "source.readOnlyLarge": "Source · large file read-only (in-app save not supported yet)",
     "source.formatGroup": "Markdown formatting",
     "source.boldTitle": "Bold Ctrl+B",
     "source.italicTitle": "Italic Ctrl+I",
@@ -1251,7 +1273,7 @@ const messages = {
     "md.jumpToTitle": "Enter page number and press Enter",
     "md.pageUnit": "page",
     "md.switchToSource": "Source (Ctrl+E)",
-    "app.largeDocReadNotice": "Large file reading mode · Page {page} of {count} (Lines {from} - {to} of {lines} · {size})",
+    "app.largeDocReadNotice": "Large file reading mode · Page {page} of {count} (Lines {from} - {to} of {lines} · {size}) · Source mode browses; in-app save not available yet",
     "app.largeDocPagedNotice": "Large file paged reading mode · Page {page} of {count} · {size}",
     "app.indexingBackground": "Indexing in background…",
     "app.closeWindowFailed": "Failed to close window",
@@ -1465,13 +1487,13 @@ const messages = {
     "ai.heroBody": "Connect a local inference stack, or enable an external OpenAI-compatible API.",
     "ai.heroHint": "Use a quick action above, or type below to rewrite and extend the current note.",
     "ai.serverOk": "Connected {provider} · model: {model}",
-    "ai.serverDown": "Endpoint not responding — check URL, API key, and network policy",
+    "ai.serverDown": "Endpoint not responding — check URL, API key, and network policy",
     "ai.memoryShort": "Local",
     "ai.endpointLocal": "Loopback endpoint",
     "ai.endpointLan": "Private LAN endpoints allowed",
     "ai.endpointRemote": "External / cloud model APIs allowed (content leaves this machine)",
     "ai.endpointLanShort": "LAN",
-    "ai.endpointRemoteShort": "Cloud API",
+    "ai.endpointRemoteShort": "Cloud API",
     "ai.modelDefault": "default",
     "ai.localProvider": "AI endpoint",
     "ai.you": "You",
@@ -1490,8 +1512,8 @@ const messages = {
     "ai.savedAsNote": "Saved as note",
     "ai.saveAsNoteBtn": "Save as note",
     "ai.retry": "Regenerate with the same prompt",
-    "ai.retryBtn": "Retry",
-    "ai.close": "Close",
+    "ai.retryBtn": "Retry",
+    "ai.close": "Close",
     "welcome.newNoteHint": "Draft a blank document",
     "welcome.cmdHint": "Quick commands & search",
     "large.hydrateDone": "Fully loaded · {size} · {lines} lines",

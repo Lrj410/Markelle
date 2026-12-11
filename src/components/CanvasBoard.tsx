@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type WheelEvent } from "react";
 import { emptyCanvas, newCard, parseCanvas, type CanvasDoc } from "../lib/canvasModel";
 import { t } from "../lib/i18n";
 import { useLocale } from "../hooks/useLocale";
@@ -10,9 +10,14 @@ interface Props {
   initialJson?: string;
   onClose: () => void;
   onSave: (json: string) => Promise<void>;
+  onOpenNote?: (path: string) => void;
 }
 
-export function CanvasBoard({ open, initialJson, onClose, onSave }: Props) {
+const ZOOM_MIN = 0.5;
+const ZOOM_MAX = 2;
+const ZOOM_STEP = 0.1;
+
+export function CanvasBoard({ open, initialJson, onClose, onSave, onOpenNote }: Props) {
   useLocale();
   const panelRef = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<CanvasDoc>(() =>
@@ -21,6 +26,7 @@ export function CanvasBoard({ open, initialJson, onClose, onSave }: Props) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
   const dragOffset = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
@@ -29,6 +35,7 @@ export function CanvasBoard({ open, initialJson, onClose, onSave }: Props) {
     setDragId(null);
     setSaving(false);
     setSaveError(null);
+    setZoom(1);
   }, [open, initialJson]);
 
   useModalFocusTrap({
@@ -37,6 +44,16 @@ export function CanvasBoard({ open, initialJson, onClose, onSave }: Props) {
     onEscape: onClose,
     initialFocusSelector: ".btn.primary",
   });
+
+  const bumpZoom = (delta: number) => {
+    setZoom((z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((z + delta) * 10) / 10)));
+  };
+
+  const onStageWheel = (e: WheelEvent<HTMLDivElement>) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    bumpZoom(e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP);
+  };
 
   if (!open) return null;
 
@@ -57,6 +74,28 @@ export function CanvasBoard({ open, initialJson, onClose, onSave }: Props) {
           </button>
           <button
             type="button"
+            className="btn ghost"
+            onClick={() =>
+              setDoc((d) => ({
+                ...d,
+                cards: [...d.cards, newCard({ kind: "note", text: t("canvas.notePlaceholder") })],
+                updatedAt: Date.now(),
+              }))
+            }
+          >
+            {t("canvas.addNote")}
+          </button>
+          <div className="canvas-zoom" role="group" aria-label={t("canvas.zoom")}>
+            <button type="button" className="btn ghost" onClick={() => bumpZoom(-ZOOM_STEP)} aria-label={t("canvas.zoomOut")}>
+              −
+            </button>
+            <span className="canvas-zoom-label">{Math.round(zoom * 100)}%</span>
+            <button type="button" className="btn ghost" onClick={() => bumpZoom(ZOOM_STEP)} aria-label={t("canvas.zoomIn")}>
+              +
+            </button>
+          </div>
+          <button
+            type="button"
             className="btn primary"
             disabled={saving}
             onClick={() => {
@@ -68,8 +107,6 @@ export function CanvasBoard({ open, initialJson, onClose, onSave }: Props) {
                   await onSave(JSON.stringify(next, null, 2));
                   setDoc(next);
                 } catch (err) {
-                  // onSave can throw (e.g. no vault open); without this the
-                  // promise rejected unhandled and the spinner never resolved.
                   setSaveError(err instanceof Error ? err.message : String(err));
                 } finally {
                   setSaving(false);
@@ -98,11 +135,12 @@ export function CanvasBoard({ open, initialJson, onClose, onSave }: Props) {
         )}
         <div
           className="canvas-board-stage"
+          onWheel={onStageWheel}
           onPointerMove={(e) => {
             if (!dragId) return;
             const stage = e.currentTarget.getBoundingClientRect();
-            const x = Math.max(0, e.clientX - stage.left - dragOffset.current.x);
-            const y = Math.max(0, e.clientY - stage.top - dragOffset.current.y);
+            const x = Math.max(0, (e.clientX - stage.left) / zoom - dragOffset.current.x);
+            const y = Math.max(0, (e.clientY - stage.top) / zoom - dragOffset.current.y);
             setDoc((d) => ({
               ...d,
               cards: d.cards.map((c) => (c.id === dragId ? { ...c, x, y } : c)),
@@ -112,50 +150,105 @@ export function CanvasBoard({ open, initialJson, onClose, onSave }: Props) {
           onPointerUp={() => setDragId(null)}
           onPointerLeave={() => setDragId(null)}
         >
-          {doc.cards.map((card) => (
-            <div
-              key={card.id}
-              className="canvas-card"
-              style={{ left: card.x, top: card.y, width: card.w, height: card.h }}
-            >
-              <div
-                className="canvas-card-handle"
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-                  const rect = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
-                  dragOffset.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-                  setDragId(card.id);
-                }}
-              />
-              <button
-                type="button"
-                className="btn ghost canvas-card-delete"
-                aria-label={t("canvas.deleteCard")}
-                title={t("canvas.deleteCard")}
-                onClick={() =>
-                  setDoc((d) => ({
-                    ...d,
-                    cards: d.cards.filter((c) => c.id !== card.id),
-                    updatedAt: Date.now(),
-                  }))
-                }
-              >
-                <IconTrash size={13} />
-              </button>
-              <textarea
-                className="canvas-card-text"
-                value={card.text}
-                onChange={(e) => {
-                  const text = e.target.value;
-                  setDoc((d) => ({
-                    ...d,
-                    cards: d.cards.map((c) => (c.id === card.id ? { ...c, text } : c)),
-                  }));
-                }}
-              />
-            </div>
-          ))}
+          <div
+            className="canvas-board-world"
+            style={{ transform: `scale(${zoom})`, transformOrigin: "0 0" }}
+          >
+            {doc.cards.map((card) => {
+              const isNote = card.kind === "note";
+              return (
+                <div
+                  key={card.id}
+                  className={`canvas-card${isNote ? " is-note" : ""}`}
+                  style={{ left: card.x, top: card.y, width: card.w, height: card.h }}
+                >
+                  <div
+                    className="canvas-card-handle"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+                      const rect = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+                      dragOffset.current = {
+                        x: (e.clientX - rect.left) / zoom,
+                        y: (e.clientY - rect.top) / zoom,
+                      };
+                      setDragId(card.id);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn ghost canvas-card-delete"
+                    aria-label={t("canvas.deleteCard")}
+                    title={t("canvas.deleteCard")}
+                    onClick={() =>
+                      setDoc((d) => ({
+                        ...d,
+                        cards: d.cards.filter((c) => c.id !== card.id),
+                        updatedAt: Date.now(),
+                      }))
+                    }
+                  >
+                    <IconTrash size={13} />
+                  </button>
+                  {isNote ? (
+                    <div className="canvas-card-note">
+                      <input
+                        className="canvas-card-path"
+                        value={card.notePath ?? ""}
+                        placeholder={t("canvas.notePath")}
+                        onChange={(e) => {
+                          const notePath = e.target.value;
+                          setDoc((d) => ({
+                            ...d,
+                            cards: d.cards.map((c) =>
+                              c.id === card.id ? { ...c, notePath } : c,
+                            ),
+                          }));
+                        }}
+                      />
+                      <textarea
+                        className="canvas-card-text"
+                        value={card.text}
+                        placeholder={t("canvas.notePlaceholder")}
+                        onChange={(e) => {
+                          const text = e.target.value;
+                          setDoc((d) => ({
+                            ...d,
+                            cards: d.cards.map((c) =>
+                              c.id === card.id ? { ...c, text } : c,
+                            ),
+                          }));
+                        }}
+                      />
+                      {card.notePath?.trim() && onOpenNote ? (
+                        <button
+                          type="button"
+                          className="btn small canvas-card-open"
+                          onClick={() => onOpenNote(card.notePath!.trim())}
+                        >
+                          {t("canvas.openNote")}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <textarea
+                      className="canvas-card-text"
+                      value={card.text}
+                      onChange={(e) => {
+                        const text = e.target.value;
+                        setDoc((d) => ({
+                          ...d,
+                          cards: d.cards.map((c) =>
+                            c.id === card.id ? { ...c, text } : c,
+                          ),
+                        }));
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>

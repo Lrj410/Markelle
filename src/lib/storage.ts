@@ -258,30 +258,30 @@ export async function loadSettings(): Promise<ReaderSettings> {
   delete (merged as StoredSettings).showQuickOrb;
   delete (merged as StoredSettings).dockRightClearedV3;
 
-  // One-shot migration: move plaintext keys out of markelle.json when present;
-  // also scrub removed CogniStack fields from older settings blobs.
+  // One-shot migration: move plaintext API keys out of markelle.json, and
+  // drop obsolete third-party engine fields from older settings blobs.
+  const legacyEngineKeys = [
+    "aiEngineMode",
+    "cogniStackUrl",
+    "cogniStackApiKey",
+    "cogniStackTokenLimit",
+    "cogniStackCharsPerToken",
+  ] as const;
+  const savedRec = saved as Record<string, unknown> | null | undefined;
+  const legacyApiKey =
+    typeof savedRec?.cogniStackApiKey === "string" ? savedRec.cogniStackApiKey : "";
   const hadInlineSecrets =
     (typeof saved?.ollamaApiKey === "string" && saved.ollamaApiKey.length > 0) ||
-    (typeof (saved as { cogniStackApiKey?: string } | undefined)?.cogniStackApiKey === "string" &&
-      Boolean((saved as { cogniStackApiKey?: string }).cogniStackApiKey));
-  const hadLegacyCogni =
-    saved != null &&
-    ("aiEngineMode" in saved ||
-      "cogniStackUrl" in saved ||
-      "cogniStackApiKey" in saved ||
-      "cogniStackTokenLimit" in saved ||
-      "cogniStackCharsPerToken" in saved);
-  if (hadInlineSecrets || hadLegacyCogni) {
+    legacyApiKey.length > 0;
+  const hadLegacyEngine =
+    savedRec != null && legacyEngineKeys.some((k) => k in savedRec);
+  if (hadInlineSecrets || hadLegacyEngine) {
     try {
       if (hadInlineSecrets) {
         await saveSecretsBlob({ ollamaApiKey: migratedOllamaKey });
       }
       const scrubbed = { ...saved, ollamaApiKey: "" } as Record<string, unknown>;
-      delete scrubbed.cogniStackApiKey;
-      delete scrubbed.aiEngineMode;
-      delete scrubbed.cogniStackUrl;
-      delete scrubbed.cogniStackTokenLimit;
-      delete scrubbed.cogniStackCharsPerToken;
+      for (const k of legacyEngineKeys) delete scrubbed[k];
       await store.set(SETTINGS_KEY, scrubbed);
       await schedulePersist(true);
     } catch {
